@@ -1,0 +1,2606 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
+  <title>X / Twitter体 生成器</title>
+  <style>
+    :root { --bg-app: #f0f2f5; --text-main: #0f1419; --accent: #1d9bf0; --line-color: #cfd9de; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; padding: 0; background: var(--bg-app); color: var(--text-main); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; min-height: 100vh; display: flex; flex-direction: column; overflow-x: hidden; }
+
+    /* ================== 网页顶部 & 底部作者 Credit 栏 ================== */
+    .site-credit-top,
+    .site-credit-bottom {
+      background: linear-gradient(90deg, #f8fbff 0%, #eef5fc 50%, #f8fbff 100%);
+      color: #5b6e87;
+      text-align: center;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      padding: 8px 14px;
+      user-select: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .site-credit-top { border-bottom: 1px solid #e3ecf5; }
+    .site-credit-bottom { margin-top: auto; border-top: 1px solid #e3ecf5; padding: 13px 14px; }
+    .credit-heart { color: #e88ca5; font-size: 12px; }
+    .credit-en { font-weight: 700; color: #5b6e87; }
+    .credit-id { font-weight: 700; color: #4a6fa5; }
+
+    /* 顶部控制栏 + 展开/合上 */
+    .toolbar-wrap { position: sticky; top: 0; z-index: 100; background: rgba(255, 255, 255, 0.97); backdrop-filter: blur(10px); border-bottom: 1px solid #e1e8ed; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04); }
+    .toolbar-toggle-bar { display: flex; align-items: center; justify-content: space-between; padding: 5px 12px; border-bottom: 1px solid #f0f2f5; font-size: 12px; color: #536471; gap: 8px; }
+    .toolbar-wrap.collapsed .toolbar { display: none; }
+    .toolbar { padding: 8px 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; }
+    .tool-group { display: flex; align-items: center; gap: 5px; background: #f7f9f9; padding: 4px 9px; border-radius: 999px; border: 1px solid #e1e8ed; font-size: 12px; }
+    .tool-group label { color: #536471; font-weight: 600; white-space: nowrap; }
+    .tool-group input[type="text"], .tool-group select { border: 1px solid #cfd9de; border-radius: 6px; padding: 4px 6px; font-size: 12px; outline: none; background: #fff; color: #0f1419; }
+    .num-input { border: 1px solid #cfd9de; border-radius: 6px; padding: 3px 4px; font-size: 12px; font-weight: 700; color: #0f1419; background: #fff; text-align: center; outline: none; -moz-appearance: textfield; }
+    .num-input::-webkit-inner-spin-button, .num-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    .num-input:focus { border-color: #1d9bf0; background: #f0f8ff; }
+
+    /* 自定义滑块：消除 iOS/Mac 默认左右空隙，确保 100% 严格贴到最右端 */
+    input[type="range"].studio-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      margin: 0;
+      padding: 0;
+      background: transparent;
+      cursor: pointer;
+      height: 22px;
+      vertical-align: middle;
+    }
+    input[type="range"].studio-slider::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 999px;
+      background: #dce3e8;
+    }
+    input[type="range"].studio-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #1d9bf0;
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+      margin-top: -6px;
+    }
+    input[type="range"].studio-slider::-moz-range-track {
+      height: 6px;
+      border-radius: 999px;
+      background: #dce3e8;
+    }
+    input[type="range"].studio-slider::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #1d9bf0;
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+    }
+    .modal-slider-row { display: flex; align-items: center; gap: 10px; width: 100%; }
+    .modal-slider-row input[type="range"].studio-slider { flex: 1; width: 100%; }
+    .btn { border: none; border-radius: 999px; padding: 6px 12px; font-size: 12.5px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; touch-action: manipulation; }
+    .btn-primary { background: #0f1419; color: #fff; }
+    .btn-blue { background: #1d9bf0; color: #fff; }
+    .btn-green { background: #00ba7c; color: #fff; }
+    .btn-amber { background: #f59e0b; color: #fff; }
+    .btn-purple { background: #7856ff; color: #fff; }
+    .btn-outline { background: #fff; color: #0f1419; border: 1px solid #cfd9de; }
+    .btn-danger { background: #fff; color: #f4212e; border: 1px solid #fbd5d8; }
+    .seg-btn { background: transparent; border: none; border-radius: 999px; padding: 4px 9px; font-size: 12px; font-weight: 600; color: #536471; cursor: pointer; touch-action: manipulation; }
+    .seg-btn.active { background: #1d9bf0; color: #fff; }
+
+    /* 视图缩放控制栏 */
+    .zoom-bar-wrap { position: sticky; top: 32px; z-index: 95; background: rgba(240, 242, 245, 0.96); backdrop-filter: blur(8px); border-bottom: 1px solid #dcdfe6; padding: 6px 12px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 12px; color: #536471; }
+    .zoom-bar-wrap input[type="range"] { flex: 1; max-width: 240px; accent-color: #1d9bf0; height: 22px; cursor: pointer; }
+
+    /* ================== 纯净截屏模式 ================== */
+    body.screenshot-mode .toolbar-wrap,
+    body.screenshot-mode .zoom-bar-wrap,
+    body.screenshot-mode .card-controls,
+    body.screenshot-mode .hover-tools,
+    body.screenshot-mode .bottom-add-bar,
+    body.screenshot-mode .media-toolbar-overlay,
+    body.screenshot-mode .quote-remove-btn,
+    body.screenshot-mode .banner-hint,
+    body.screenshot-mode .format-popover,
+    body.screenshot-mode .site-credit-top,
+    body.screenshot-mode .site-credit-bottom {
+      display: none !important;
+    }
+    body.screenshot-mode { background: #ffffff; }
+    body.screenshot-mode.page-dark { background: #000000; }
+    body.screenshot-mode .workspace-scroller { padding: 12px 0 36px; }
+    body.screenshot-mode .editable-inline { border-bottom: none !important; padding: 0 !important; }
+    body.screenshot-mode .stat-num:empty::before { content: '' !important; }
+    body.screenshot-mode .stat-num:empty { background: transparent !important; border: none !important; min-width: 0 !important; }
+    body.screenshot-mode .tweet-body:empty::before,
+    body.screenshot-mode .profile-bio:empty::before,
+    body.screenshot-mode .quote-card-body:empty::before { content: '' !important; }
+    body.screenshot-mode .merged-shell,
+    body.screenshot-mode .single-card-shell,
+    body.screenshot-mode .profile-card { box-shadow: none !important; }
+
+    .exit-screenshot-fab {
+      position: fixed; right: 14px; bottom: 16px; z-index: 999;
+      background: rgba(15, 20, 25, 0.78); backdrop-filter: blur(8px);
+      color: #fff; border: 1px solid rgba(255,255,255,0.22); border-radius: 999px;
+      padding: 8px 14px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+      display: none; opacity: 0; transition: opacity 0.2s ease;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.25);
+    }
+    body.screenshot-mode .exit-screenshot-fab.visible { display: inline-flex; align-items: center; gap: 5px; opacity: 1; }
+
+    /* 选中文字悬浮加粗条 */
+    .format-popover { position: fixed; z-index: 999; background: #0f1419; color: #fff; border-radius: 8px; padding: 5px 10px; display: none; align-items: center; gap: 6px; box-shadow: 0 4px 14px rgba(0,0,0,0.25); font-size: 13px; }
+    .format-popover button { background: transparent; border: none; color: #fff; font-weight: 700; cursor: pointer; padding: 4px 8px; border-radius: 4px; font-size: 13px; }
+
+    /* 工作区与等比缩放容器 */
+    .workspace-scroller { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; padding: 18px 8px 60px; flex: 1; display: flex; justify-content: center; align-items: flex-start; }
+    .zoom-stage { position: relative; display: flex; justify-content: center; align-items: flex-start; margin: 0 auto; }
+    .workspace { transform-origin: top center; display: flex; flex-direction: column; align-items: center; gap: 20px; }
+    .workspace.merged-mode { gap: 0; }
+    .card-wrapper { display: flex; flex-direction: column; align-items: center; }
+    .card-controls { width: 100%; display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; padding: 0 4px; font-size: 12px; color: #536471; gap: 6px; flex-wrap: wrap; }
+    .card-controls-left, .card-controls-right { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+    .mini-btn { background: #fff; border: 1px solid #cfd9de; color: #0f1419; border-radius: 6px; padding: 4px 8px; font-size: 12px; cursor: pointer; touch-action: manipulation; }
+    .mini-btn:active { background: #e1e8ed; }
+    .mini-btn.blue { background: #1d9bf0; border-color: #1d9bf0; color: #fff; font-weight: 600; }
+    .mini-btn.active-pill { background: #e8f5fd; border-color: #1d9bf0; color: #1d9bf0; font-weight: 700; }
+    .char-select { border: 1px solid #cfd9de; border-radius: 6px; padding: 3px 6px; font-size: 12px; background: #fff; color: #0f1419; max-width: 140px; outline: none; cursor: pointer; }
+
+    .single-card-shell { background: #ffffff; box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06); overflow: hidden; display: flex; flex-direction: column; }
+    .single-card-shell.dark { background: #000000; }
+    .single-card-shell .tweet-card { box-shadow: none; background: transparent; }
+
+    /* ================== 角色主页卡片 ================== */
+    .profile-card { position: relative; background: #ffffff; color: #0f1419; box-shadow: 0 2px 14px rgba(0,0,0,0.07); overflow: hidden; flex-shrink: 0; display: flex; flex-direction: column; }
+    .profile-card.dark { background: #000000; color: #e7e9ea; }
+
+    .profile-banner { width: 100%; height: 210px; background: #cfd9de; position: relative; overflow: hidden; cursor: pointer; }
+    .profile-card.dark .profile-banner { background: #202327; }
+    .profile-banner img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .banner-hint { position: absolute; right: 12px; bottom: 10px; background: rgba(15,20,25,0.62); color: #fff; font-size: 11.5px; padding: 4px 10px; border-radius: 999px; pointer-events: none; opacity: 0; transition: opacity 0.15s; }
+    .profile-banner:hover .banner-hint { opacity: 1; }
+
+    .profile-body { padding: 0 24px 20px 24px; position: relative; z-index: 3; }
+    .profile-avatar-row { display: flex; justify-content: space-between; align-items: flex-end; margin-top: -48px; margin-bottom: 12px; }
+    .profile-avatar-wrap { width: 96px; height: 96px; border-radius: 50%; border: 4px solid #ffffff; background: #cfd9de; overflow: hidden; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
+    .profile-card.dark .profile-avatar-wrap { border-color: #000000; }
+    .profile-avatar-wrap img { width: 100%; height: 100%; object-fit: cover; }
+
+    .follow-pill { border-radius: 999px; padding: 7px 18px; font-size: 14px; font-weight: 700; cursor: pointer; border: 1px solid #cfd9de; background: #ffffff; color: #0f1419; transition: all 0.15s; margin-bottom: 4px; }
+    .profile-card.dark .follow-pill { background: #000000; color: #e7e9ea; border-color: #536471; }
+    .follow-pill.not-following { background: #0f1419; color: #ffffff; border-color: #0f1419; }
+    .profile-card.dark .follow-pill.not-following { background: #eff3f4; color: #0f1419; border-color: #eff3f4; }
+
+    .profile-name-row { display: flex; align-items: center; gap: 5px; font-weight: 800; line-height: 1.25; }
+    .profile-handle { color: #536471; margin-top: 3px; }
+    .profile-card.dark .profile-handle { color: #71767b; }
+
+    .profile-bio { margin-top: 12px; line-height: 1.56; letter-spacing: 0.01em; white-space: pre-wrap; word-break: break-word; outline: none; min-height: 22px; }
+    .profile-bio:empty::before { content: '点击这里输入个人简介（留空则不显示）……'; color: #9aa6b2; pointer-events: none; }
+    .profile-bio:focus { background: rgba(29, 155, 240, 0.06); border-radius: 4px; }
+
+    .profile-meta-extra { margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 14px; font-size: 14px; color: #536471; }
+    .profile-card.dark .profile-meta-extra { color: #71767b; }
+    .profile-meta-item { display: inline-flex; align-items: center; gap: 4px; }
+    .profile-url-text { color: #1d9bf0; }
+
+    .profile-stats { margin-top: 12px; display: flex; align-items: center; gap: 18px; font-size: 14.5px; color: #536471; }
+    .profile-card.dark .profile-stats { color: #71767b; }
+    .profile-stats strong { color: #0f1419; font-weight: 700; }
+    .profile-card.dark .profile-stats strong { color: #e7e9ea; }
+
+    /* ================== 推文卡片本体 ================== */
+    .tweet-card { position: relative; background: #ffffff; color: #0f1419; padding: 16px 24px 14px 24px; display: flex; flex-direction: row; align-items: stretch; overflow: hidden; flex-shrink: 0; margin: 0; }
+    .tweet-card.focal-post { flex-direction: column; padding-bottom: 12px; }
+    .workspace.merged-mode .tweet-card { box-shadow: none; background: transparent; }
+    .workspace.merged-mode .tweet-card.new-root-divider { border-top: 1px solid #eff3f4; }
+    .workspace.merged-mode .tweet-card.dark.new-root-divider { border-top-color: #2f3336; }
+
+    .hover-tools { position: absolute; right: 38px; top: 8px; z-index: 20; display: none; align-items: center; gap: 4px; flex-wrap: wrap; max-width: calc(100% - 96px); background: rgba(255,255,255,0.97); border: 1px solid #cfd9de; padding: 4px 6px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.12); }
+    .tweet-card.dark .hover-tools { background: rgba(22,24,28,0.97); border-color: #333639; }
+    .tweet-card:hover .hover-tools, .tweet-card:focus-within .hover-tools, .tweet-card.touch-active .hover-tools { display: flex; }
+
+    .merged-shell { position: relative; background: #ffffff; box-shadow: 0 2px 14px rgba(0, 0, 0, 0.07); overflow: hidden; display: flex; flex-direction: column; }
+    .merged-shell.dark { background: #000000; }
+    .tweet-card.dark { background: #000000; color: #e7e9ea; }
+    .workspace.merged-mode .tweet-card.dark { background: transparent; }
+
+    .tweet-card { --avatar-size: 44px; }
+    .thread-line-top { position: absolute; left: calc(24px + var(--avatar-size) / 2 - 1px); top: 0; height: 12px; width: 2px; background: var(--line-color); z-index: 2; }
+    .thread-line-bottom { position: absolute; left: calc(24px + var(--avatar-size) / 2 - 1px); top: calc(20px + var(--avatar-size)); bottom: 0; width: 2px; background: var(--line-color); z-index: 2; }
+    .tweet-card.dark .thread-line-top, .tweet-card.dark .thread-line-bottom { background: #333639; }
+
+    .avatar-col { width: var(--avatar-size); margin-right: 12px; flex-shrink: 0; position: relative; z-index: 3; }
+    .avatar-circle { width: var(--avatar-size); height: var(--avatar-size); border-radius: 50%; background: #cfd9de; overflow: hidden; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+    .avatar-circle img { width: 100%; height: 100%; object-fit: cover; }
+    .content-col { flex: 1; min-width: 0; position: relative; z-index: 3; }
+
+    .focal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; position: relative; z-index: 3; }
+    .focal-user { display: flex; align-items: center; gap: 12px; }
+    .focal-names { display: flex; flex-direction: column; line-height: 1.3; }
+    .focal-names .display-name { font-weight: 700; display: inline-flex; align-items: center; gap: 4px; }
+    .focal-names .handle-sub { color: #536471; }
+    .tweet-card.dark .focal-names .handle-sub { color: #71767b; }
+    .focal-meta-line { margin-top: 14px; padding-bottom: 12px; border-bottom: 1px solid #eff3f4; font-size: 14.5px; color: #536471; }
+    .tweet-card.dark .focal-meta-line { border-bottom-color: #2f3336; color: #71767b; }
+    .focal-actions { display: flex; align-items: center; justify-content: space-around; padding-top: 10px; color: #536471; font-size: 13px; }
+    .tweet-card.dark .focal-actions { color: #71767b; }
+    .focal-divider-bottom { border-bottom: 1px solid #eff3f4; }
+    .tweet-card.dark .focal-divider-bottom { border-bottom-color: #2f3336; }
+
+    .tweet-header { display: flex; align-items: center; justify-content: space-between; line-height: 1.4; }
+    .user-meta { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+    .display-name { font-weight: 700; color: inherit; display: inline-flex; align-items: center; gap: 3px; }
+    .handle-time { color: #536471; font-weight: 400; }
+    .tweet-card.dark .handle-time { color: #71767b; }
+    .editable-inline { outline: none; border-radius: 4px; padding: 0 3px; cursor: text; border-bottom: 1px dashed rgba(83,100,113,0.35); }
+    .editable-inline:hover, .editable-inline:focus { background: rgba(29, 155, 240, 0.14); border-bottom-color: #1d9bf0; color: #1d9bf0; }
+
+    .stat-num { display: inline-block; min-width: 20px; min-height: 20px; line-height: 20px; outline: none; border-radius: 4px; padding: 0 3px; cursor: text; font-size: 13px; color: inherit; }
+    .stat-num:empty::before { content: attr(data-hint); color: transparent; }
+    .tweet-card:hover .stat-num:empty::before, .tweet-card.touch-active .stat-num:empty::before, .stat-num:focus:empty::before { content: '+数'; color: #aab8c2; font-size: 11px; }
+    .tweet-card:hover .stat-num:empty, .tweet-card.touch-active .stat-num:empty { background: rgba(29, 155, 240, 0.08); border: 1px dashed rgba(29, 155, 240, 0.45); }
+    .stat-num:focus { background: rgba(29, 155, 240, 0.14); border: 1px solid #1d9bf0; color: #1d9bf0; }
+
+    .replying-to { font-size: 15px; color: #536471; margin-top: 3px; margin-bottom: 6px; line-height: 1.4; }
+    .tweet-card.dark .replying-to { color: #71767b; }
+    .replying-to .mention { color: #1d9bf0; }
+
+    .tweet-body { margin-top: 5px; line-height: 1.62; letter-spacing: 0.015em; white-space: pre-wrap; word-break: break-word; outline: none; min-height: 32px; }
+    @media (max-width: 600px) {
+      .tweet-body { line-height: 1.68; letter-spacing: 0.025em; }
+      .profile-bio { line-height: 1.64; letter-spacing: 0.02em; }
+    }
+    .tweet-body b, .tweet-body strong { font-weight: 700; }
+    .tweet-body:empty::before { content: attr(data-placeholder); color: #9aa6b2; pointer-events: none; }
+    .tweet-body:focus { background: rgba(29, 155, 240, 0.05); border-radius: 4px; }
+
+    /* ================== 引用/转推卡片（无翻译键） ================== */
+    .quote-card-box { margin-top: 10px; position: relative; border: 1px solid #cfd9de; border-radius: 14px; padding: 12px 14px; background: transparent; }
+    .tweet-card.dark .quote-card-box { border-color: #2f3336; }
+    .quote-card-header { display: flex; align-items: center; gap: 6px; font-size: 14px; line-height: 1.35; flex-wrap: wrap; }
+    .quote-card-avatar { width: 20px; height: 20px; border-radius: 50%; background: #cfd9de; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .quote-card-avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .quote-card-name { font-weight: 700; display: inline-flex; align-items: center; gap: 3px; }
+    .quote-card-meta { color: #536471; font-size: 13.5px; }
+    .tweet-card.dark .quote-card-meta { color: #71767b; }
+    .quote-card-body { margin-top: 6px; font-size: 15px; line-height: 1.54; white-space: pre-wrap; word-break: break-word; outline: none; min-height: 22px; }
+    .quote-card-body:empty::before { content: '点击输入被引用的推文/转推内容……'; color: #9aa6b2; pointer-events: none; }
+    .quote-card-img { margin-top: 8px; border-radius: 10px; overflow: hidden; border: 1px solid #eff3f4; }
+    .tweet-card.dark .quote-card-img { border-color: #2f3336; }
+    .quote-card-img img { display: block; width: 100%; height: auto; }
+    .quote-remove-btn { position: absolute; top: 8px; right: 8px; background: rgba(15, 20, 25, 0.72); color: #fff; border: none; border-radius: 999px; padding: 2px 8px; font-size: 11px; cursor: pointer; }
+    .quote-remove-btn:hover { background: #f4212e; }
+
+   /* 外层仅作定位与宽度容器，不加边框，让每张图完全独立 */
+    .tweet-media-group { margin-top: 12px; position: relative; display: block; width: 100%; max-width: 100%; background: transparent; border: none; border-radius: 0; overflow: visible; }
+    .tweet-media-group.is-single.is-original { border-radius: 16px; overflow: hidden; border: 1px solid #cfd9de; }
+    .tweet-card.dark .tweet-media-group.is-single.is-original { border-color: #2f3336; }
+    .tweet-media-group.is-single.is-original img { display: block; width: 100%; height: auto; user-select: none; -webkit-user-drag: none; }
+
+    /* 多图各自独立成圆角卡片，上下左右均由 6px 缝隙隔开 */
+    .tweet-media-grid { display: flex; flex-wrap: wrap; justify-content: space-between; row-gap: 6px; width: 100%; background: transparent; }
+    .tweet-media-grid.count-1 .media-cell { width: 100%; }
+    .tweet-media-grid.count-2 .media-cell,
+    .tweet-media-grid.count-4 .media-cell { width: calc(50% - 3px); flex: 0 0 calc(50% - 3px); }
+    .tweet-media-grid.count-3 .media-cell { width: calc(33.333% - 4px); flex: 0 0 calc(33.333% - 4px); }
+
+    /* 每张小图都是独立的圆角矩形 */
+    .media-cell { position: relative; overflow: hidden; border-radius: 12px; border: 1px solid rgba(0, 0, 0, 0.08); background: #f0f2f5; user-select: none; }
+    .tweet-card.dark .media-cell { border-color: #2f3336; background: #16181c; }
+    .media-cell.is-unlocked { cursor: grab; touch-action: none; outline: 2px solid #1d9bf0; outline-offset: -2px; z-index: 4; }
+    .media-cell.is-unlocked:active { cursor: grabbing; }
+    .media-cell img { position: absolute; top: 0; left: 0; max-width: none; max-height: none; transform-origin: 0 0; user-select: none; -webkit-user-drag: none; pointer-events: none; }
+
+    /* 单个图片格子 */
+    .media-cell { position: relative; overflow: hidden; width: 100%; height: 100%; background: #e8ecf0; user-select: none; }
+    .tweet-card.dark .media-cell { background: #202327; }
+    .media-cell.is-original { height: auto; background: transparent; }
+    .media-cell.is-original img { display: block; width: 100%; height: auto; user-select: none; -webkit-user-drag: none; }
+    .media-cell.is-cropped img { position: absolute; top: 0; left: 0; max-width: none; max-height: none; transform-origin: 0 0; user-select: none; -webkit-user-drag: none; pointer-events: none; }
+    .media-cell.is-unlocked { cursor: grab; touch-action: none; outline: 2px solid #1d9bf0; outline-offset: -2px; z-index: 4; }
+    .media-cell.is-unlocked:active { cursor: grabbing; }
+
+    /* 整体顶部悬浮工具条 & 单格角落按钮 */
+    .media-group-toolbar { position: absolute; top: 8px; left: 8px; display: flex; gap: 5px; z-index: 6; flex-wrap: wrap; }
+    .media-cell-toolbar { position: absolute; top: 8px; right: 8px; display: flex; gap: 4px; z-index: 6; }
+    .media-pill-btn { background: rgba(15, 20, 25, 0.78); backdrop-filter: blur(4px); color: #fff; border: none; border-radius: 999px; padding: 4px 9px; font-size: 11.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+    .media-pill-btn.active { background: #1d9bf0; }
+    .media-pill-btn.danger:hover { background: #f4212e; }
+
+    .media-lock-bar { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; align-items: center; justify-content: space-between; gap: 6px; z-index: 6; pointer-events: none; }
+    .media-drag-hint { background: rgba(15, 20, 25, 0.76); color: #fff; font-size: 11px; padding: 4px 9px; border-radius: 999px; }
+    .media-lock-confirm-btn { pointer-events: auto; background: #1d9bf0; color: #fff; border: none; border-radius: 999px; padding: 5px 12px; font-size: 11.5px; font-weight: 700; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.28); }
+    body.screenshot-mode .media-group-toolbar,
+    body.screenshot-mode .media-cell-toolbar,
+    body.screenshot-mode .media-lock-bar { display: none !important; }
+
+    .tweet-actions { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; padding-right: 12px; color: #536471; font-size: 13px; }
+    .tweet-card.dark .tweet-actions { color: #71767b; }
+    .action-item { display: inline-flex; align-items: center; gap: 4px; }
+    .action-group-right { display: inline-flex; align-items: center; gap: 12px; }
+    .watermark-layer { position: absolute; inset: -40%; pointer-events: none; z-index: 1; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 48px 64px; transform: rotate(-22deg); user-select: none; }
+    .watermark-item { font-size: 18px; font-weight: 600; letter-spacing: 1px; white-space: nowrap; }
+    .bottom-add-bar { margin-top: 18px; display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+    .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #0f1419; color: #fff; padding: 10px 18px; border-radius: 999px; font-size: 13px; z-index: 999; opacity: 0; pointer-events: none; transition: opacity 0.2s; white-space: nowrap; }
+    .toast.show { opacity: 1; }
+
+    /* 弹窗通用样式 */
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.52); z-index: 900; display: none; align-items: center; justify-content: center; padding: 14px; }
+    .modal-backdrop.open { display: flex; }
+    .modal-box { background: #fff; border-radius: 16px; padding: 18px; width: 480px; max-width: 96vw; max-height: 86vh; overflow-y: auto; box-shadow: 0 10px 30px rgba(0,0,0,0.25); }
+    .modal-box h3 { margin: 0 0 12px; font-size: 16px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .modal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .modal-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #536471; font-weight: 600; }
+    .modal-field input, .modal-field select, .modal-field textarea { border: 1px solid #cfd9de; border-radius: 8px; padding: 7px 9px; font-size: 13.5px; outline: none; font-family: inherit; }
+    .modal-footer { margin-top: 16px; display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+
+    .char-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+    .char-row { display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid #e1e8ed; border-radius: 12px; background: #f8fafb; }
+    .char-row-avatar { width: 44px; height: 44px; border-radius: 50%; background: #cfd9de; overflow: hidden; flex-shrink: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+    .char-row-avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .char-row-inputs { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+    .char-row-inputs input[type="text"] { border: 1px solid #cfd9de; border-radius: 6px; padding: 6px 8px; font-size: 13.5px; background: #fff; outline: none; width: 100%; }
+    .char-row-inputs input[type="checkbox"] { width: 16px; height: 16px; margin: 0; flex-shrink: 0; }
+    .char-verified-label { font-size: 12.5px; color: #536471; display: flex; align-items: center; gap: 6px; white-space: nowrap; cursor: pointer; }
+    .char-row-btns { display: flex; flex-direction: column; gap: 4px; }
+
+    .story-save-box { display: flex; gap: 8px; margin-bottom: 14px; padding: 10px; background: #f0f7ff; border: 1px solid #cfe3fa; border-radius: 12px; align-items: center; }
+    .story-save-box input { flex: 1; border: 1px solid #bfd7f2; border-radius: 8px; padding: 7px 10px; font-size: 13.5px; outline: none; background: #fff; }
+    .story-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+    .story-item { border: 1px solid #e1e8ed; border-radius: 12px; padding: 10px 12px; background: #f8fafb; display: flex; justify-content: space-between; align-items: center; gap: 10px; cursor: pointer; transition: background 0.15s, border-color 0.15s; }
+    .story-item:hover { background: #f0f7ff; border-color: #9ecbfa; }
+    .story-item.active-story { border-color: #1d9bf0; background: #f2f9fe; }
+    .story-info { flex: 1; min-width: 0; }
+    .story-title { font-weight: 700; font-size: 14px; color: #0f1419; display: flex; align-items: center; gap: 6px; }
+    .story-badge { font-size: 11px; background: #1d9bf0; color: #fff; padding: 1px 6px; border-radius: 999px; font-weight: 600; }
+    .story-preview { font-size: 12px; color: #536471; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .story-meta { font-size: 11px; color: #8899a6; margin-top: 3px; }
+    .story-actions { display: flex; gap: 5px; flex-shrink: 0; }
+
+    .export-preview-img { width: 100%; max-height: 62vh; object-fit: contain; border: 1px solid #e1e8ed; border-radius: 10px; background: #f7f9f9; display: block; margin: 10px 0; }
+
+    /* 比例快捷选择芯片 */
+    .ratio-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .ratio-chip { border: 1px solid #cfd9de; background: #f7f9f9; color: #0f1419; border-radius: 8px; padding: 6px 10px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+    .ratio-chip.active { background: #1d9bf0; border-color: #1d9bf0; color: #fff; }
+    /* 头像 & 横幅裁剪弹窗样式 */
+    #avatarBannerCropModal { z-index: 950; }
+    .crop-stage-wrap {
+      display: flex; justify-content: center; align-items: center;
+      background-color: #f4f7fb;
+      background-image: linear-gradient(45deg, #e7edf5 25%, transparent 25%),
+                        linear-gradient(-45deg, #e7edf5 25%, transparent 25%),
+                        linear-gradient(45deg, transparent 75%, #e7edf5 75%),
+                        linear-gradient(-45deg, transparent 75%, #e7edf5 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+      border: 1px solid #dce5f0;
+      border-radius: 12px; padding: 18px; margin-bottom: 12px; overflow: hidden;
+    }
+    .crop-viewport { position: relative; overflow: hidden; background: #ffffff; cursor: grab; touch-action: none; user-select: none; box-shadow: 0 0 0 2px #1d9bf0, 0 4px 14px rgba(15, 20, 25, 0.12); }
+    .crop-viewport:active { cursor: grabbing; }
+    .crop-viewport.is-avatar { width: 220px; height: 220px; border-radius: 50%; }
+    .crop-viewport.is-banner { width: 100%; max-width: 420px; aspect-ratio: 3 / 1; border-radius: 10px; }
+    .crop-viewport img { position: absolute; top: 0; left: 0; max-width: none; max-height: none; transform-origin: 0 0; pointer-events: none; user-select: none; -webkit-user-drag: none; }
+  </style>
+</head>
+<body>
+  <div class="site-credit-top">
+    <span class="credit-heart">♥</span>
+    <span class="credit-en">Created by</span>
+    <span class="credit-id">🧣 / 📕 @感觉奇怪就交往吧</span>
+    <span class="credit-heart">♥</span>
+  </div>
+
+  <button type="button" class="exit-screenshot-fab" id="exitScreenshotFab" onclick="toggleScreenshotMode()">✕ 退出截屏模式</button>
+
+  <div class="format-popover" id="formatPopover">
+    <button type="button" onmousedown="event.preventDefault(); toggleBoldSelection();" ontouchstart="event.preventDefault(); toggleBoldSelection();">B 加粗 / 取消加粗</button>
+  </div>
+
+  <!-- ✂️ 头像 & 主页横幅裁剪弹窗 -->
+  <div class="modal-backdrop" id="avatarBannerCropModal" onclick="if(event.target===this) closeCropModal()">
+    <div class="modal-box">
+      <h3 id="cropModalTitle">调整头像构图</h3>
+      <p style="margin:0 0 10px;font-size:12px;color:#536471;">拖动画面调整位置，双指捏合、滚轮或拖动下方滑块放大/缩小</p>
+      <div class="crop-stage-wrap">
+        <div class="crop-viewport is-avatar" id="cropViewport"
+             onmousedown="startCropDrag(event)"
+             ontouchstart="startCropDrag(event)"
+             onwheel="handleCropWheel(event)">
+          <img id="cropPreviewImg" src="" draggable="false" />
+        </div>
+      </div>
+      <div class="modal-field">
+        <label>画面放大 / 缩小（100% ~ 300%）</label>
+        <div class="modal-slider-row">
+          <input type="range" class="studio-slider" id="cropZoomRange" min="100" max="300" step="1" value="100" oninput="onCropZoomInput(this.value)" />
+          <div style="display:flex;align-items:center;gap:3px;">
+            <input type="number" class="num-input" id="cropZoomNumber" min="100" max="300" step="5" value="100" style="width:58px;" onchange="onCropZoomInput(this.value)" />
+            <span style="font-weight:700;color:#1d9bf0;">%</span>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" onclick="resetCropTransform()">重置居中</button>
+        <button type="button" class="btn btn-outline" onclick="closeCropModal()">取消</button>
+        <button type="button" class="btn btn-blue" onclick="confirmCropSave()">✓ 确定裁剪</button>
+      </div>
+    </div>
+  </div>
+  <!-- 📐 自定义配图尺寸 & 比例弹窗 -->
+  <div class="modal-backdrop" id="mediaSizeModal" onclick="if(event.target===this) closeMediaSizeModal()">
+    <div class="modal-box">
+      <h3 id="mediaSizeModalTitle">调整图片比例与卡片大小</h3>
+      <div class="modal-field" style="margin-bottom: 14px;">
+        <label>1. 统一画面比例（多图自动保持一致比例）</label>
+        <div class="ratio-chips" id="ratioChipsGroup">
+          <button type="button" class="ratio-chip" data-ratio="original" onclick="selectMediaRatio('original')">原图完整比例</button>
+          <button type="button" class="ratio-chip" data-ratio="1:1" onclick="selectMediaRatio('1:1')">1:1 方图</button>
+          <button type="button" class="ratio-chip" data-ratio="4:3" onclick="selectMediaRatio('4:3')">4:3 横图</button>
+          <button type="button" class="ratio-chip" data-ratio="16:9" onclick="selectMediaRatio('16:9')">16:9 宽屏</button>
+          <button type="button" class="ratio-chip" data-ratio="3:4" onclick="selectMediaRatio('3:4')">3:4 竖图</button>
+          <button type="button" class="ratio-chip" data-ratio="9:16" onclick="selectMediaRatio('9:16')">9:16 长图</button>
+        </div>
+      </div>
+      <div class="modal-field" style="margin-bottom: 14px;">
+        <label>2. 整个图片在主贴/回复里的大小（可滑动或直接输入 20~100%）</label>
+        <div class="ratio-chips" style="margin-bottom: 6px;">
+          <button type="button" class="mini-btn" onclick="onMediaWidthSliderInput(40)">小 (40%)</button>
+          <button type="button" class="mini-btn" onclick="onMediaWidthSliderInput(55)">中偏小 (55%)</button>
+          <button type="button" class="mini-btn" onclick="onMediaWidthSliderInput(75)">中 (75%)</button>
+          <button type="button" class="mini-btn" onclick="onMediaWidthSliderInput(100)">满宽 (100%)</button>
+        </div>
+        <div class="modal-slider-row">
+          <input type="range" class="studio-slider" id="mediaWidthRange" min="20" max="100" step="1" value="100" oninput="onMediaWidthSliderInput(this.value)" />
+          <div style="display:flex;align-items:center;gap:3px;">
+            <input type="number" class="num-input" id="mediaWidthNumber" min="20" max="100" step="1" value="100" style="width:54px;" onchange="onMediaWidthSliderInput(this.value)" />
+            <span style="font-weight:700;color:#1d9bf0;">%</span>
+          </div>
+        </div>
+      </div>
+      <div class="modal-field" id="mediaZoomField">
+        <label>3. 当前图内部放大/缩小（100~300%，也可用「✋ 调构图」双指缩放）</label>
+        <div class="modal-slider-row">
+          <input type="range" class="studio-slider" id="mediaZoomRange" min="100" max="300" step="1" value="100" oninput="onMediaZoomSliderInput(this.value)" />
+          <div style="display:flex;align-items:center;gap:3px;">
+            <input type="number" class="num-input" id="mediaZoomNumber" min="100" max="300" step="5" value="100" style="width:58px;" onchange="onMediaZoomSliderInput(this.value)" />
+            <span style="font-weight:700;color:#1d9bf0;">%</span>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" onclick="resetMediaSize()">恢复默认原图</button>
+        <button type="button" class="btn btn-primary" onclick="closeMediaSizeModal()">完成</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 📍 角色主页「位置」与「网址」独立编辑弹窗 -->
+  <div class="modal-backdrop" id="profileMetaModal" onclick="if(event.target===this) closeProfileMetaModal()">
+    <div class="modal-box">
+      <h3>编辑角色主页「位置」与「网址」</h3>
+      <div class="modal-grid">
+        <div class="modal-field" style="grid-column: span 2;">
+          <label>📍 位置（留空则不在主页显示）</label>
+          <input type="text" id="pmLocationInput" placeholder="如：东京 / 首尔 / 台北" />
+        </div>
+        <div class="modal-field" style="grid-column: span 2;">
+          <label>🔗 网址（留空则不在主页显示）</label>
+          <input type="text" id="pmWebsiteInput" placeholder="如：https://example.com" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" onclick="clearProfileMetaInputs()">全部清空</button>
+        <button type="button" class="btn btn-blue" onclick="saveProfileMetaModal()">确定保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 📚 故事书架弹窗 -->
+  <div class="modal-backdrop" id="storyModal" onclick="if(event.target===this) closeStoryModal()">
+    <div class="modal-box" style="width: 500px;">
+      <h3>
+        <span>📚 我的故事书架（点击卡片即可切换）</span>
+        <button type="button" class="btn btn-green" style="padding:5px 11px;font-size:12.5px;" onclick="startNewStoryBlank()">+ 开新故事</button>
+      </h3>
+      <p style="margin:0 0 10px;font-size:12px;color:#536471;">点击任意故事卡片整栏即可直接切换；开新故事时，你的角色库会自动保留。</p>
+      <div class="story-save-box">
+        <input type="text" id="storyTitleInput" placeholder="输入这篇故事的标题（如：雨夜初遇）" />
+        <button type="button" class="btn btn-blue" style="padding:6px 12px;" onclick="saveCurrentStoryToShelf(false)">💾 保存 / 更新</button>
+        <button type="button" class="btn btn-outline" style="padding:6px 10px;" onclick="saveCurrentStoryToShelf(true)" title="另存为一个新副本">另存副本</button>
+      </div>
+      <div class="story-list" id="storyListContainer"></div>
+      <div class="modal-footer" style="justify-content: space-between; border-top: 1px solid #eff3f4; padding-top: 12px;">
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="mini-btn" onclick="exportJSON()">导出文件备份</button>
+          <button type="button" class="mini-btn" onclick="document.getElementById('jsonInput').click()">导入备份文件</button>
+        </div>
+        <button type="button" class="btn btn-primary" style="padding:6px 16px;" onclick="closeStoryModal()">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 🔁 引用/转推编辑弹窗 -->
+  <div class="modal-backdrop" id="quoteModal" onclick="if(event.target===this) closeQuoteModal()">
+    <div class="modal-box">
+      <h3 id="quoteModalTitle">编辑引用 / 转推卡片</h3>
+      <div class="modal-grid">
+        <div class="modal-field" style="grid-column: span 2;">
+          <label>选择被引用角色（或下方自定义）</label>
+          <select id="qCharSelect" onchange="onQuoteCharPresetChange(this.value)"></select>
+        </div>
+        <div class="modal-field"><label>引用昵称</label><input type="text" id="qName" placeholder="如 用户A" /></div>
+        <div class="modal-field"><label>引用 ID @</label><input type="text" id="qHandle" placeholder="如 user_a" /></div>
+        <div class="modal-field"><label>引用时间</label><input type="text" id="qTime" placeholder="如 14小时" /></div>
+        <div class="modal-field" style="justify-content:flex-end;">
+          <label style="flex-direction:row;align-items:center;gap:5px;cursor:pointer;padding-top:6px;">
+            <input type="checkbox" id="qVerified" /> 显示蓝色认证标
+          </label>
+        </div>
+        <div class="modal-field" style="grid-column: span 2;">
+          <label>引用正文</label>
+          <textarea id="qText" rows="3" placeholder="输入被引用的推文内容……"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" onclick="triggerQuoteImageUpload()">🖼 上传引用配图</button>
+        <button type="button" class="btn btn-danger" onclick="clearQuoteFromModal()">移除引用卡</button>
+        <button type="button" class="btn btn-blue" onclick="saveQuoteModal()">确定保存</button>
+      </div>
+    </div>
+  </div>
+  <input type="file" id="quoteImageInput" accept="image/*" style="display:none" onchange="handleQuoteImageSelected(event)" />
+
+  <!-- 成图预览与手机端长按保存弹窗 -->
+  <div class="modal-backdrop" id="exportModal" onclick="if(event.target===this) closeExportModal()">
+    <div class="modal-box" style="width: 480px;">
+      <h3>
+        <span id="exportModalTitle">高清图片已生成</span>
+        <button type="button" class="mini-btn" onclick="closeExportModal()">关闭</button>
+      </h3>
+      <p style="margin:0 0 6px;font-size:12.5px;color:#1d9bf0;font-weight:600;">📱 手机用户：直接长按下方图片 → 选择「存储到“照片”」即可保存！</p>
+      <div id="exportImagesContainer"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" style="width:100%;justify-content:center;padding:9px;" onclick="closeExportModal()">完成</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 多角色账号库管理弹窗 -->
+  <div class="modal-backdrop" id="charModal" onclick="if(event.target===this) closeCharModal()">
+    <div class="modal-box">
+      <h3>
+        <span>👥 角色账号库</span>
+        <button type="button" class="btn btn-blue" style="padding:6px 12px;font-size:13px;" onclick="addNewCharacter()">+ 新建角色</button>
+      </h3>
+      <p style="margin:0 0 12px;font-size:12px;color:#536471;">支持保存多个角色的昵称、ID、头像、主页横幅、简介、位置与网址。</p>
+      <div class="char-list" id="charListContainer"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" style="width:100%;justify-content:center;padding:9px;" onclick="closeCharModal()">保存并关闭</button>
+      </div>
+    </div>
+  </div>
+  <input type="file" id="charAvatarInput" accept="image/*" style="display:none" onchange="handleCharAvatarSelected(event)" />
+  <input type="file" id="charBannerInput" accept="image/*" style="display:none" onchange="handleCharBannerSelected(event)" />
+
+  <!-- 互动数据弹窗 -->
+  <div class="modal-backdrop" id="statsModal" onclick="if(event.target===this) closeStatsModal()">
+    <div class="modal-box">
+      <h3 id="statsModalTitle">编辑互动数据</h3>
+      <div class="modal-grid">
+        <div class="modal-field"><label>💬 评论数</label><input type="text" id="mReplies" placeholder="如 24 或 1.2万" /></div>
+        <div class="modal-field"><label>🔁 转发数</label><input type="text" id="mRetweets" placeholder="如 158" /></div>
+        <div class="modal-field"><label>🤍 点赞数</label><input type="text" id="mLikes" placeholder="如 1,890" /></div>
+        <div class="modal-field"><label>🔖 书签 / 收藏</label><input type="text" id="mBookmarks" placeholder="如 64" /></div>
+        <div class="modal-field" style="grid-column: span 2;"><label>📊 浏览 / 查看数</label><input type="text" id="mViews" placeholder="如 3.4万 查看" /></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" onclick="clearModalStats()">全部清空</button>
+        <button type="button" class="btn btn-blue" onclick="saveStatsModal()">确定保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 顶部控制栏包裹器（支持合上/展开） -->
+  <div class="toolbar-wrap" id="toolbarWrap">
+    <div class="toolbar-toggle-bar">
+      <span style="font-weight:700;color:#0f1419;">X / Twitter体 生成器</span>
+      <button type="button" class="mini-btn blue" id="toolbarCollapseBtn" onclick="toggleToolbarCollapse()">▲ 合上工具栏</button>
+    </div>
+
+    <div class="toolbar" id="mainToolbar">
+      <div class="tool-group">
+        <button type="button" class="btn btn-amber" style="padding:4px 10px;font-size:12px;" onclick="openStoryModal()">📚 书架 (<span id="storyCountBadge">0</span>)</button>
+        <span id="currentStoryLabel" style="max-width:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#0f1419;font-weight:600;" title="点击管理存档" onclick="openStoryModal()">未命名故事</span>
+        <button type="button" class="mini-btn" onclick="quickSaveStory()" title="快速保存当前进度">💾 存</button>
+        <button type="button" class="mini-btn" onclick="startNewStoryBlank()" title="保存并开一篇新故事">+ 新故事</button>
+      </div>
+      <div class="tool-group">
+        <label>视图</label>
+        <button type="button" class="seg-btn" id="modeProfileBtn" onclick="setLayoutMode('profile')">👤 角色主页</button>
+        <button type="button" class="seg-btn" id="modeMergeBtn" onclick="setLayoutMode('merge')">拼成整图</button>
+        <button type="button" class="seg-btn" id="modeSplitBtn" onclick="setLayoutMode('split')">分开单张</button>
+      </div>
+      <div class="tool-group">
+        <button type="button" class="btn btn-blue" style="padding:4px 10px;font-size:12px;" onclick="openCharModal()">👥 角色 (<span id="charCountBadge">2</span>)</button>
+        <select id="defaultCharSelect" title="当前选中的角色" onchange="setDefaultChar(this.value)"></select>
+      </div>
+      <div class="tool-group" id="focalGroup">
+        <label>点开详情</label>
+        <select id="focalSelect" onchange="setFocalIndex(this.value)"></select>
+      </div>
+      <div class="tool-group" id="timeGroup">
+        <label>时间</label>
+        <input type="text" id="globalTime" style="width: 54px;" placeholder="10min" />
+        <button type="button" class="mini-btn blue" onclick="applyAllTimeFromInput()">同步</button>
+      </div>
+      <div class="tool-group">
+        <label>宽度</label>
+        <input type="range" class="studio-slider" id="widthRange" min="320" max="900" step="5" style="width:135px;" oninput="updateWidth(this.value)" />
+        <input type="number" class="num-input" id="widthInput" min="320" max="900" step="5" style="width:54px;" onchange="updateWidth(this.value)" />
+        <span style="color:#536471;font-weight:600;">px</span>
+        <button type="button" class="mini-btn" onclick="updateWidth(420)">窄</button>
+        <button type="button" class="mini-btn" onclick="updateWidth(640)">640</button>
+      </div>
+      <div class="tool-group" id="avatarSizeGroup">
+        <label>头像</label>
+        <input type="range" class="studio-slider" id="avatarSizeRange" min="32" max="68" step="1" style="width:110px;" oninput="updateAvatarSize(this.value)" />
+        <input type="number" class="num-input" id="avatarSizeInput" min="32" max="68" step="1" style="width:48px;" onchange="updateAvatarSize(this.value)" />
+        <span style="color:#536471;font-weight:600;">px</span>
+      </div>
+      <div class="tool-group" id="userFontGroup">
+        <label>用户字号</label>
+        <input type="range" class="studio-slider" id="userFontSizeRange" min="12" max="26" step="0.5" style="width:125px;" oninput="updateUserFontSize(this.value)" />
+        <input type="number" class="num-input" id="userFontSizeInput" min="12" max="26" step="0.5" style="width:48px;" onchange="updateUserFontSize(this.value)" />
+        <span style="color:#536471;font-weight:600;">px</span>
+      </div>
+      <div class="tool-group" id="fontGroup">
+        <label>正文字号</label>
+        <input type="range" class="studio-slider" id="fontSizeRange" min="12" max="28" step="0.5" style="width:125px;" oninput="updateFontSize(this.value)" />
+        <input type="number" class="num-input" id="fontSizeInput" min="12" max="28" step="0.5" style="width:48px;" onchange="updateFontSize(this.value)" />
+        <span style="color:#536471;font-weight:600;">px</span>
+      </div>
+      <div class="tool-group">
+        <label>水印</label>
+        <input type="text" id="watermarkText" placeholder="无水印" style="width: 72px;" oninput="updateWatermark()" />
+        <input type="range" class="studio-slider" id="watermarkOpacity" min="0.01" max="0.30" step="0.01" style="width:110px;" oninput="updateWatermark()" />
+        <input type="number" class="num-input" id="watermarkOpacityInput" min="1" max="30" step="1" style="width:44px;" onchange="updateWatermarkFromPct(this.value)" />
+        <span style="color:#536471;font-weight:600;">%</span>
+      </div>
+      <div class="tool-group">
+        <label><input type="checkbox" id="darkModeToggle" onchange="toggleDarkMode()" /> 夜间</label>
+      </div>
+      <button type="button" class="btn btn-outline" id="boldBtn" onmousedown="event.preventDefault(); toggleBoldSelection();" ontouchstart="event.preventDefault(); toggleBoldSelection();"><b>B</b> 加粗</button>
+      <button type="button" class="btn btn-green" id="addRootBtn" onclick="addPost(true)">+ 新主帖</button>
+      <button type="button" class="btn btn-blue" id="addReplyBtn" onclick="addPost(false)">+ 新回复</button>
+      <button type="button" class="btn btn-purple" onclick="toggleScreenshotMode()">截屏模式</button>
+      <button type="button" class="btn btn-primary" id="mainExportBtn" onclick="handleMainExport()">保存长图 PNG</button>
+      <input type="file" id="jsonInput" accept=".json" style="display:none" onchange="importJSON(event)" />
+      <button type="button" class="btn btn-danger" id="clearBtn" onclick="clearAllBlank()">清空当前</button>
+    </div>
+  </div>
+
+  <div class="zoom-bar-wrap" id="zoomBarWrap">
+    <span style="font-weight:700;white-space:nowrap;">🔍 缩放</span>
+    <button type="button" class="mini-btn" style="padding:2px 9px;font-weight:700;" onclick="stepZoom(-10)">−</button>
+    <input type="range" id="zoomSlider" min="40" max="120" step="5" value="100" oninput="setManualZoom(this.value)" />
+    <button type="button" class="mini-btn" style="padding:2px 9px;font-weight:700;" onclick="stepZoom(10)">+</button>
+    <span id="zoomPctLabel" style="min-width:40px;text-align:center;font-weight:700;color:#0f1419;">100%</span>
+    <button type="button" class="mini-btn blue" onclick="fitZoomToScreen()">适应屏幕</button>
+    <button type="button" class="mini-btn" onclick="setManualZoom(100)">100%</button>
+  </div>
+
+  <input type="file" id="tweetImageInput" accept="image/*" multiple style="display:none" onchange="handleTweetImageSelected(event)" />
+  <div class="workspace-scroller" id="workspaceScroller">
+    <div class="zoom-stage" id="zoomStage">
+      <div class="workspace" id="workspace"></div>
+    </div>
+  </div>
+  <div class="toast" id="toast">已保存</div>
+
+  <div class="site-credit-bottom">
+    <span class="credit-heart">♥</span>
+    <span class="credit-en">Created by</span>
+    <span class="credit-id">🧣 / 📕 @感觉奇怪就交往吧</span>
+    <span class="credit-heart">♥</span>
+  </div>
+
+ <script>
+    const STORAGE_KEY = 'twi_thread_studio_multi_v21';
+    const SHELF_KEY = 'twi_thread_story_shelf_v1';
+
+    const DEFAULT_DATA = {
+      currentStoryId: '',
+      currentStoryTitle: '未命名故事',
+      toolbarCollapsed: false,
+      layoutMode: 'merge',
+      focalIndex: 0,
+      defaultCharId: 'c1',
+      defaultTime: '10min',
+      width: 640,
+      avatarSize: 44,
+      userFontSize: 16,
+      fontSize: 17.5,
+      watermarkText: '',
+      watermarkOpacity: 0.06,
+      darkMode: false,
+      endCap: true,
+      characters: [
+        { id: 'c1', name: '用户A', handle: 'user_a', verified: false, avatarDataUrl: '', bannerDataUrl: '', bio: '', location: '', website: '', following: '30', followers: '7,769', isFollowing: true, showFollowBtn: true },
+        { id: 'c2', name: '用户B', handle: 'user_b', verified: false, avatarDataUrl: '', bannerDataUrl: '', bio: '', location: '', website: '', following: '12', followers: '520', isFollowing: true, showFollowBtn: true }
+      ],
+      tweets: [
+        { id: 't1', isRootPost: true, charId: 'c1', replyToHandle: '', time: '10:25 AM · Nov 26, 2026', html: '', imageDataUrl: '', imageAspect: 'original', imageWidthPct: 100, imageZoom: 1, imagePanX: 0, imagePanY: 0, quote: null, replies: '', retweets: '', likes: '', bookmarks: '', views: '' },
+        { id: 't2', isRootPost: false, charId: 'c2', replyToHandle: '', time: '10min', html: '', imageDataUrl: '', imageAspect: 'original', imageWidthPct: 100, imageZoom: 1, imagePanX: 0, imagePanY: 0, quote: null, replies: '', retweets: '', likes: '', bookmarks: '', views: '' }
+      ]
+    };
+
+    let memoryBackup = null;
+    let memoryShelf = [];
+
+    function loadShelf() {
+      try {
+        if (window.localStorage) {
+          const raw = window.localStorage.getItem(SHELF_KEY);
+          if (raw) { const arr = JSON.parse(raw); if (Array.isArray(arr)) { memoryShelf = arr; return arr; } }
+        }
+      } catch (e) {}
+      return memoryShelf;
+    }
+
+    function saveShelf(shelfArr) {
+      memoryShelf = shelfArr;
+      try { if (window.localStorage) window.localStorage.setItem(SHELF_KEY, JSON.stringify(shelfArr)); }
+      catch (e) { showToast('提示：本地空间已满，建议导出备份文件'); }
+    }
+
+    function normalizeTweetMedia(t) {
+      let images = Array.isArray(t.images) ? t.images.map(item => ({
+        url: item.url || '',
+        zoom: Math.max(1, Number(item.zoom) || 1),
+        panX: Number(item.panX) || 0,
+        panY: Number(item.panY) || 0
+      })).filter(item => item.url) : [];
+
+      if (images.length === 0 && t.imageDataUrl) {
+        images = [{
+          url: t.imageDataUrl,
+          zoom: Math.max(1, Number(t.imageZoom) || 1),
+          panX: Number(t.imagePanX) || 0,
+          panY: Number(t.imagePanY) || 0
+        }];
+      }
+
+      let aspect = t.imageAspect || 'original';
+      if (images.length > 1 && aspect === 'original') aspect = '4:3';
+
+      return {
+        ...t,
+        images,
+        imageDataUrl: '',
+        imageAspect: aspect,
+        imageWidthPct: Math.max(25, Math.min(100, Number(t.imageWidthPct) || 100))
+      };
+    }
+
+    function loadState() {
+      try {
+        if (window.localStorage) {
+          const saved = window.localStorage.getItem(STORAGE_KEY);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            const merged = { ...DEFAULT_DATA, ...parsed };
+            if (!Array.isArray(merged.characters) || merged.characters.length === 0) {
+              merged.characters = JSON.parse(JSON.stringify(DEFAULT_DATA.characters));
+            } else {
+              merged.characters = merged.characters.map(c => ({
+                verified: false, bannerDataUrl: '', bio: '', location: '', website: '', following: '30', followers: '7,769', isFollowing: true, showFollowBtn: true, ...c
+              }));
+            }
+            if (Array.isArray(merged.tweets) && merged.tweets.length > 0) {
+              merged.tweets[0].isRootPost = true;
+              merged.tweets = merged.tweets.map(normalizeTweetMedia);
+            }
+            return merged;
+          }
+        }
+      } catch (e) {}
+      if (memoryBackup) return memoryBackup;
+      return JSON.parse(JSON.stringify(DEFAULT_DATA));
+    }
+
+    function saveState() {
+      memoryBackup = state;
+      try { if (window.localStorage) window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    }
+
+    let state = loadState();
+    let pendingImageIdx = null;
+    let pendingImageAppend = false;
+    let pendingCharAvatarId = null;
+    let pendingCharBannerId = null;
+    let editingStatsIdx = null;
+    let editingQuoteIdx = null;
+    let editingMediaSizeIdx = null;
+    let editingMediaSubIdx = 0;
+    let unlockedMediaTarget = null; // { tweetIdx, imgIdx }
+    let currentZoom = 100;
+    let autoFitMode = true;
+
+    /* ================== 📍 角色主页「位置」与「网址」独立弹窗 ================== */
+    function openProfileMetaModal() {
+      const char = getCharById(state.defaultCharId);
+      document.getElementById('pmLocationInput').value = char.location || '';
+      document.getElementById('pmWebsiteInput').value = char.website || '';
+      document.getElementById('profileMetaModal').classList.add('open');
+    }
+    function closeProfileMetaModal() {
+      document.getElementById('profileMetaModal').classList.remove('open');
+    }
+    function clearProfileMetaInputs() {
+      document.getElementById('pmLocationInput').value = '';
+      document.getElementById('pmWebsiteInput').value = '';
+    }
+    function saveProfileMetaModal() {
+      const char = getCharById(state.defaultCharId);
+      char.location = document.getElementById('pmLocationInput').value.trim();
+      char.website = document.getElementById('pmWebsiteInput').value.trim();
+      saveState();
+      closeProfileMetaModal();
+      render();
+      showToast('已更新位置与网址');
+    }
+
+    /* ================== 📐 多图统一比例、整体缩放与锁定式拖拽引擎 ================== */
+    function isUnlockedCell(tweetIdx, imgIdx) {
+      return !!(unlockedMediaTarget && unlockedMediaTarget.tweetIdx === tweetIdx && unlockedMediaTarget.imgIdx === imgIdx);
+    }
+
+    function computeCroppedImageLayout(cw, ch, nw, nh, zoom, panX, panY) {
+      const z = Math.max(1, Math.min(3, Number(zoom) || 1));
+      const baseScale = Math.max(cw / nw, ch / nh);
+      const scale = baseScale * z;
+      const drawW = nw * scale;
+      const drawH = nh * scale;
+      const maxOffsetX = Math.max(0, (drawW - cw) / 2);
+      const maxOffsetY = Math.max(0, (drawH - ch) / 2);
+      const px = Math.max(-1, Math.min(1, Number(panX) || 0));
+      const py = Math.max(-1, Math.min(1, Number(panY) || 0));
+      const x = (cw - drawW) / 2 + px * maxOffsetX;
+      const y = (ch - drawH) / 2 + py * maxOffsetY;
+      return { drawW, drawH, x, y, maxOffsetX, maxOffsetY };
+    }
+
+    function layoutMediaCell(cell) {
+      if (!cell) return;
+      const tweetIdx = Number(cell.dataset.tweetIdx);
+      const imgIdx = Number(cell.dataset.imgIdx);
+      const t = state.tweets[tweetIdx];
+      const item = t && t.images && t.images[imgIdx];
+      const img = cell.querySelector('img');
+      if (!item || !img || !img.naturalWidth || !img.naturalHeight) return;
+      const cw = cell.clientWidth;
+      const ch = cell.clientHeight;
+      if (!cw || !ch) return;
+      const { drawW, drawH, x, y } = computeCroppedImageLayout(
+        cw, ch, img.naturalWidth, img.naturalHeight, item.zoom, item.panX, item.panY
+      );
+      img.style.width = drawW + 'px';
+      img.style.height = drawH + 'px';
+      img.style.transform = `translate(${x}px, ${y}px)`;
+    }
+
+    function refreshAllCroppedBoxes() {
+      document.querySelectorAll('.media-cell').forEach(layoutMediaCell);
+    }
+
+    function toggleMediaUnlock(tweetIdx, imgIdx = 0) {
+      if (isUnlockedCell(tweetIdx, imgIdx)) {
+        lockMediaPosition(true);
+      } else {
+        unlockedMediaTarget = { tweetIdx, imgIdx };
+        render();
+        showToast('已解锁画面：单指拖动平移 · 双指/滚轮缩放，调好后点「✓ 锁定」');
+      }
+    }
+
+    function lockMediaPosition(notify = true) {
+      if (!unlockedMediaTarget) return;
+      unlockedMediaTarget = null;
+      saveState();
+      render();
+      if (notify) showToast('✓ 画面已锁定，现在可调卡片大小或滑动页面');
+    }
+
+    function openMediaSizeModal(tweetIdx, imgIdx = 0) {
+      editingMediaSizeIdx = tweetIdx;
+      editingMediaSubIdx = imgIdx;
+      const t = state.tweets[tweetIdx];
+      const imgs = t.images || [];
+      const isMulti = imgs.length > 1;
+      const ratio = t.imageAspect || (isMulti ? '4:3' : 'original');
+      const wPct = Number(t.imageWidthPct) || 100;
+      const curImg = imgs[imgIdx] || imgs[0] || { zoom: 1 };
+      const zoomPct = Math.round((Number(curImg.zoom) || 1) * 100);
+
+      document.getElementById('mediaSizeModalTitle').textContent = isMulti
+        ? `第 ${tweetIdx + 1} 条（共 ${imgs.length} 图统一比例与大小）`
+        : `第 ${tweetIdx + 1} 条 · 调整比例与卡片大小`;
+      document.getElementById('mediaWidthRange').value = wPct;
+      document.getElementById('mediaWidthNumber').value = wPct;
+      document.getElementById('mediaZoomRange').value = zoomPct;
+      document.getElementById('mediaZoomNumber').value = zoomPct;
+      document.getElementById('mediaZoomField').style.opacity = (!isMulti && ratio === 'original') ? '0.45' : '1';
+
+      document.querySelectorAll('#ratioChipsGroup .ratio-chip').forEach(btn => {
+        const r = btn.dataset.ratio;
+        btn.style.display = (isMulti && r === 'original') ? 'none' : '';
+        btn.classList.toggle('active', r === ratio);
+      });
+      document.getElementById('mediaSizeModal').classList.add('open');
+    }
+
+    function closeMediaSizeModal() {
+      document.getElementById('mediaSizeModal').classList.remove('open');
+      editingMediaSizeIdx = null;
+    }
+
+    function selectMediaRatio(ratio) {
+      if (editingMediaSizeIdx === null) return;
+      const tweetIdx = editingMediaSizeIdx;
+      const t = state.tweets[tweetIdx];
+      if ((t.images || []).length > 1 && ratio === 'original') ratio = '4:3';
+      t.imageAspect = ratio;
+      if (ratio === 'original') {
+        (t.images || []).forEach(im => { im.zoom = 1; im.panX = 0; im.panY = 0; });
+        if (unlockedMediaTarget && unlockedMediaTarget.tweetIdx === tweetIdx) unlockedMediaTarget = null;
+      } else {
+        unlockedMediaTarget = { tweetIdx, imgIdx: editingMediaSubIdx || 0 };
+      }
+      saveState();
+      openMediaSizeModal(tweetIdx, editingMediaSubIdx);
+      render();
+      if (ratio !== 'original') showToast('已切换比例并解锁当前图，拖动后点「✓ 锁定」即可再调卡片大小');
+    }
+
+    function onMediaZoomSliderInput(val) {
+      if (editingMediaSizeIdx === null) return;
+      const tweetIdx = editingMediaSizeIdx;
+      const imgIdx = editingMediaSubIdx || 0;
+      const t = state.tweets[tweetIdx];
+      const num = Math.max(100, Math.min(300, Math.round(Number(val) || 100)));
+      if (t.imageAspect === 'original') {
+        t.imageAspect = '4:3';
+        unlockedMediaTarget = { tweetIdx, imgIdx };
+      }
+      if (t.images && t.images[imgIdx]) {
+        t.images[imgIdx].zoom = num / 100;
+      }
+      document.getElementById('mediaZoomRange').value = num;
+      document.getElementById('mediaZoomNumber').value = num;
+      saveState();
+      const cell = document.querySelector(`.media-cell[data-tweet-idx="${tweetIdx}"][data-img-idx="${imgIdx}"]`);
+      if (cell) layoutMediaCell(cell);
+      else render();
+    }
+
+    function onMediaWidthSliderInput(val) {
+      if (editingMediaSizeIdx === null) return;
+      const num = Math.max(20, Math.min(100, Math.round(Number(val) || 100)));
+      state.tweets[editingMediaSizeIdx].imageWidthPct = num;
+      document.getElementById('mediaWidthRange').value = num;
+      document.getElementById('mediaWidthNumber').value = num;
+      saveState();
+      render();
+    }
+
+    function resetMediaSize() {
+      if (editingMediaSizeIdx === null) return;
+      const tweetIdx = editingMediaSizeIdx;
+      const t = state.tweets[tweetIdx];
+      const isMulti = (t.images || []).length > 1;
+      t.imageAspect = isMulti ? '4:3' : 'original';
+      t.imageWidthPct = 100;
+      (t.images || []).forEach(im => { im.zoom = 1; im.panX = 0; im.panY = 0; });
+      if (unlockedMediaTarget && unlockedMediaTarget.tweetIdx === tweetIdx) unlockedMediaTarget = null;
+      saveState();
+      openMediaSizeModal(tweetIdx, 0);
+      render();
+      showToast('已恢复默认尺寸与构图');
+    }
+
+    /* 手势 & 鼠标：仅在 unlockedMediaTarget 匹配时响应，锁定时完全放行网页滚动 */
+    let mediaGesture = null;
+
+    function getTouchDistance(t1, t2) {
+      return Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+    }
+
+    function startMediaDrag(e, tweetIdx, imgIdx) {
+      if (!isUnlockedCell(tweetIdx, imgIdx)) return;
+      if (e.target.closest('.media-group-toolbar') || e.target.closest('.media-cell-toolbar') || e.target.closest('.media-lock-bar')) return;
+      const t = state.tweets[tweetIdx];
+      const item = t && t.images && t.images[imgIdx];
+      const cell = e.currentTarget;
+      const img = cell.querySelector('img');
+      if (!item || !img || !img.naturalWidth) return;
+
+      if (e.touches && e.touches.length === 2) {
+        mediaGesture = {
+          mode: 'pinch',
+          tweetIdx,
+          imgIdx,
+          cell,
+          img,
+          startDist: Math.max(10, getTouchDistance(e.touches[0], e.touches[1])),
+          origZoom: Number(item.zoom) || 1
+        };
+      } else {
+        const pt = e.touches ? e.touches[0] : e;
+        mediaGesture = {
+          mode: 'pan',
+          tweetIdx,
+          imgIdx,
+          cell,
+          img,
+          startX: pt.clientX,
+          startY: pt.clientY,
+          origPanX: Number(item.panX) || 0,
+          origPanY: Number(item.panY) || 0
+        };
+      }
+      if (e.cancelable) e.preventDefault();
+      e.stopPropagation();
+    }
+
+    function onGlobalMediaMove(e) {
+      if (!mediaGesture) return;
+      const { mode, tweetIdx, imgIdx, cell, img } = mediaGesture;
+      if (!isUnlockedCell(tweetIdx, imgIdx)) { mediaGesture = null; return; }
+      const t = state.tweets[tweetIdx];
+      const item = t && t.images && t.images[imgIdx];
+      if (!item) return;
+
+      if (e.touches && e.touches.length === 2) {
+        if (mode !== 'pinch') {
+          mediaGesture = {
+            mode: 'pinch',
+            tweetIdx,
+            imgIdx,
+            cell,
+            img,
+            startDist: Math.max(10, getTouchDistance(e.touches[0], e.touches[1])),
+            origZoom: Number(item.zoom) || 1
+          };
+        }
+        const dist = getTouchDistance(e.touches[0], e.touches[1]);
+        const newZoom = Math.max(1, Math.min(3, mediaGesture.origZoom * (dist / mediaGesture.startDist)));
+        item.zoom = Number(newZoom.toFixed(3));
+        layoutMediaCell(cell);
+        if (e.cancelable) e.preventDefault();
+        return;
+      }
+
+      if (mode === 'pan') {
+        const pt = e.touches ? e.touches[0] : e;
+        const scaleFactor = currentZoom / 100;
+        const dx = (pt.clientX - mediaGesture.startX) / scaleFactor;
+        const dy = (pt.clientY - mediaGesture.startY) / scaleFactor;
+        const cw = cell.clientWidth;
+        const ch = cell.clientHeight;
+        const { maxOffsetX, maxOffsetY } = computeCroppedImageLayout(
+          cw, ch, img.naturalWidth, img.naturalHeight, item.zoom, 0, 0
+        );
+        item.panX = maxOffsetX > 0.5
+          ? Math.max(-1, Math.min(1, mediaGesture.origPanX + dx / maxOffsetX))
+          : 0;
+        item.panY = maxOffsetY > 0.5
+          ? Math.max(-1, Math.min(1, mediaGesture.origPanY + dy / maxOffsetY))
+          : 0;
+        layoutMediaCell(cell);
+        if (e.cancelable) e.preventDefault();
+      }
+    }
+
+    function endGlobalMediaMove() {
+      if (!mediaGesture) return;
+      saveState();
+      mediaGesture = null;
+    }
+
+    function handleMediaWheelZoom(e, tweetIdx, imgIdx) {
+      if (!isUnlockedCell(tweetIdx, imgIdx)) return;
+      const t = state.tweets[tweetIdx];
+      const item = t && t.images && t.images[imgIdx];
+      if (!item) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const delta = e.deltaY < 0 ? 0.12 : -0.12;
+      item.zoom = Number(Math.max(1, Math.min(3, (Number(item.zoom) || 1) + delta)).toFixed(2));
+      saveState();
+      layoutMediaCell(e.currentTarget);
+    }
+
+    window.addEventListener('mousemove', onGlobalMediaMove);
+    window.addEventListener('mouseup', endGlobalMediaMove);
+    window.addEventListener('touchmove', onGlobalMediaMove, { passive: false });
+    window.addEventListener('touchend', endGlobalMediaMove);
+
+    /* ================== 外部粘贴清洗 ================== */
+    function cleanPastedFragment(htmlOrText, isPlainOnly) {
+      if (isPlainOnly || !htmlOrText) {
+        return escapeHtml(htmlOrText || '').replace(/\n/g, '<br>');
+      }
+      const temp = document.createElement('div');
+      temp.innerHTML = htmlOrText;
+
+      function sanitizeNode(node) {
+        if (node.nodeType === 3) return escapeHtml(node.nodeValue);
+        if (node.nodeType !== 1) return '';
+        const tag = node.tagName.toLowerCase();
+        if (tag === 'style' || tag === 'script' || tag === 'meta' || tag === 'link') return '';
+        if (tag === 'br') return '<br>';
+        const isBold = tag === 'b' || tag === 'strong' || (node.style && (node.style.fontWeight === 'bold' || Number(node.style.fontWeight) >= 600));
+        const isBlock = tag === 'div' || tag === 'p' || tag === 'li' || tag === 'blockquote' || /^h[1-6]$/.test(tag);
+        let inner = '';
+        node.childNodes.forEach(child => { inner += sanitizeNode(child); });
+        if (isBold) inner = `<b>${inner}</b>`;
+        if (isBlock && inner.length > 0) return inner + '<br>';
+        return inner;
+      }
+      return sanitizeNode(temp).replace(/(<br>)+$/i, '');
+    }
+
+    document.addEventListener('paste', (e) => {
+      const target = e.target;
+      if (!target || !target.isContentEditable) return;
+      e.preventDefault();
+      const clip = e.clipboardData || window.clipboardData;
+      const htmlData = clip ? clip.getData('text/html') : '';
+      const textData = clip ? clip.getData('text/plain') : '';
+      const isRichBody = target.classList.contains('tweet-body');
+      const cleanedHtml = isRichBody
+        ? cleanPastedFragment(htmlData || textData, !htmlData)
+        : escapeHtml((textData || '').replace(/[\r\n]+/g, ' '));
+      if (document.queryCommandSupported && document.queryCommandSupported('insertHTML')) {
+        document.execCommand('insertHTML', false, cleanedHtml);
+      } else {
+        target.innerHTML = cleanedHtml;
+      }
+      if (target.classList.contains('tweet-body')) {
+        const idx = Number(target.dataset.idx);
+        if (!isNaN(idx) && state.tweets[idx]) { state.tweets[idx].html = target.innerHTML; saveState(); requestAnimationFrame(syncZoomAfterRender); }
+      } else if (target.classList.contains('profile-bio')) {
+        const char = getCharById(state.defaultCharId);
+        if (char) { char.bio = target.innerText; saveState(); requestAnimationFrame(syncZoomAfterRender); }
+      } else if (target.classList.contains('quote-card-body')) {
+        const idx = Number(target.dataset.idx);
+        if (!isNaN(idx) && state.tweets[idx] && state.tweets[idx].quote) { state.tweets[idx].quote.text = target.innerText; saveState(); requestAnimationFrame(syncZoomAfterRender); }
+      }
+      showToast('已自动清除外部格式，统一为系统字号与行距');
+    });
+
+    /* ================== 工具栏展开 / 合上 ================== */
+    function toggleToolbarCollapse() {
+      state.toolbarCollapsed = !state.toolbarCollapsed;
+      saveState();
+      applyToolbarCollapseState();
+    }
+    function applyToolbarCollapseState() {
+      const wrap = document.getElementById('toolbarWrap');
+      const btn = document.getElementById('toolbarCollapseBtn');
+      if (!wrap || !btn) return;
+      if (state.toolbarCollapsed) {
+        wrap.classList.add('collapsed');
+        btn.textContent = '▼ 展开工具栏';
+      } else {
+        wrap.classList.remove('collapsed');
+        btn.textContent = '▲ 合上工具栏';
+      }
+      requestAnimationFrame(syncZoomAfterRender);
+    }
+
+    /* ================== 🔁 引用 / 转推卡片 ================== */
+    function openQuoteModal(idx) {
+      editingQuoteIdx = idx;
+      const t = state.tweets[idx];
+      const q = t.quote || {};
+      const sel = document.getElementById('qCharSelect');
+      sel.innerHTML = `<option value="">-- 手动填写或从角色库带入 --</option>` + state.characters.map(c =>
+        `<option value="${c.id}">${escapeHtml(c.name)} (@${escapeHtml(c.handle)})</option>`
+      ).join('');
+      sel.value = q.charId || '';
+      document.getElementById('quoteModalTitle').textContent = `第 ${idx + 1} 条 · 引用 / 转推卡片`;
+      document.getElementById('qName').value = q.name || '';
+      document.getElementById('qHandle').value = q.handle || '';
+      document.getElementById('qTime').value = q.time || '14小时';
+      document.getElementById('qVerified').checked = !!q.verified;
+      document.getElementById('qText').value = q.text || '';
+      document.getElementById('quoteModal').classList.add('open');
+    }
+
+    function onQuoteCharPresetChange(charId) {
+      if (!charId) return;
+      const c = getCharById(charId);
+      if (!c) return;
+      document.getElementById('qName').value = c.name;
+      document.getElementById('qHandle').value = c.handle;
+      document.getElementById('qVerified').checked = !!c.verified;
+    }
+
+    function closeQuoteModal() {
+      document.getElementById('quoteModal').classList.remove('open');
+      editingQuoteIdx = null;
+    }
+
+    function saveQuoteModal() {
+      if (editingQuoteIdx === null) return;
+      const t = state.tweets[editingQuoteIdx];
+      const prev = t.quote || {};
+      const charId = document.getElementById('qCharSelect').value;
+      const presetChar = charId ? getCharById(charId) : null;
+      const nameVal = document.getElementById('qName').value.trim() || (presetChar ? presetChar.name : '用户B');
+      const handleVal = document.getElementById('qHandle').value.trim().replace(/^@/, '') || (presetChar ? presetChar.handle : 'user_b');
+      t.quote = {
+        charId: charId || '',
+        avatarDataUrl: presetChar && presetChar.avatarDataUrl ? presetChar.avatarDataUrl : (prev.avatarDataUrl || ''),
+        name: nameVal,
+        handle: handleVal,
+        time: document.getElementById('qTime').value.trim() || '14小时',
+        verified: document.getElementById('qVerified').checked,
+        text: document.getElementById('qText').value,
+        imageDataUrl: prev.imageDataUrl || ''
+      };
+      saveState(); closeQuoteModal(); render(); showToast('引用卡片已更新');
+    }
+
+    function clearQuoteFromModal() {
+      if (editingQuoteIdx === null) return;
+      state.tweets[editingQuoteIdx].quote = null;
+      saveState(); closeQuoteModal(); render(); showToast('已移除引用卡片');
+    }
+
+    function removeQuoteCard(idx) {
+      state.tweets[idx].quote = null; saveState(); render(); showToast('已移除引用卡片');
+    }
+
+    function triggerQuoteImageUpload() {
+      document.getElementById('quoteImageInput').value = '';
+      document.getElementById('quoteImageInput').click();
+    }
+
+    function handleQuoteImageSelected(e) {
+      const file = e.target.files[0];
+      if (!file || editingQuoteIdx === null) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (!state.tweets[editingQuoteIdx].quote) {
+          state.tweets[editingQuoteIdx].quote = {
+            charId: '', avatarDataUrl: '', name: '用户B', handle: 'user_b', time: '14小时', verified: false, text: '', imageDataUrl: ''
+          };
+        }
+        state.tweets[editingQuoteIdx].quote.imageDataUrl = reader.result;
+        saveState(); render(); showToast('引用配图已添加');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function updateQuoteTextInline(idx, text) {
+      if (state.tweets[idx] && state.tweets[idx].quote) {
+        state.tweets[idx].quote.text = text;
+        saveState(); requestAnimationFrame(syncZoomAfterRender);
+      }
+    }
+
+    /* ================== 📚 故事书架 ================== */
+    function getPlainTextPreview(tweets) {
+      for (const t of tweets) {
+        const div = document.createElement('div');
+        div.innerHTML = t.html || t.text || '';
+        const txt = (div.innerText || div.textContent || '').trim();
+        if (txt) return txt.slice(0, 36);
+      }
+      return '（空白草稿）';
+    }
+
+    function formatTimeNow() {
+      const d = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function openStoryModal() {
+      document.getElementById('storyTitleInput').value = state.currentStoryTitle || '未命名故事';
+      renderStoryList();
+      document.getElementById('storyModal').classList.add('open');
+    }
+
+    function closeStoryModal() {
+      document.getElementById('storyModal').classList.remove('open');
+      syncControls();
+    }
+
+    function saveCurrentStoryToShelf(saveAsCopy = false) {
+      const shelf = loadShelf();
+      const inputEl = document.getElementById('storyTitleInput');
+      let title = (inputEl ? inputEl.value.trim() : '') || state.currentStoryTitle || '未命名故事';
+      if (saveAsCopy && title === state.currentStoryTitle) title = title + ' (副本)';
+      const snapshot = JSON.parse(JSON.stringify(state));
+      snapshot.currentStoryTitle = title;
+      let storyId = (!saveAsCopy && state.currentStoryId) ? state.currentStoryId : ('story_' + Date.now());
+      snapshot.currentStoryId = storyId;
+      const record = { id: storyId, title, updatedAt: formatTimeNow(), count: state.tweets.length, preview: getPlainTextPreview(state.tweets), data: snapshot };
+      const existingIdx = shelf.findIndex(item => item.id === storyId);
+      if (existingIdx >= 0 && !saveAsCopy) shelf[existingIdx] = record;
+      else shelf.unshift(record);
+      state.currentStoryId = storyId;
+      state.currentStoryTitle = title;
+      saveState(); saveShelf(shelf);
+      if (inputEl) inputEl.value = title;
+      renderStoryList(); syncControls();
+      showToast(`已保存故事：《${title}》`);
+    }
+
+    function quickSaveStory() {
+      if (state.currentStoryId) { saveCurrentStoryToShelf(false); }
+      else {
+        const name = prompt('给这篇故事起个名字吧（方便在书架里查找）：', state.currentStoryTitle === '未命名故事' ? '' : state.currentStoryTitle);
+        if (name === null) return;
+        state.currentStoryTitle = name.trim() || ('故事 ' + (loadShelf().length + 1));
+        saveCurrentStoryToShelf(false);
+      }
+    }
+
+    function loadStoryFromShelf(storyId) {
+      const shelf = loadShelf();
+      const found = shelf.find(item => item.id === storyId);
+      if (!found || !found.data) return;
+      unlockedMediaIdx = null;
+      state = { ...DEFAULT_DATA, ...JSON.parse(JSON.stringify(found.data)) };
+      state.tweets = (state.tweets || []).map(normalizeTweetMedia);
+      state.currentStoryId = found.id;
+      state.currentStoryTitle = found.title;
+      saveState(); closeStoryModal(); syncControls(); render();
+      showToast(`已切换至：《${found.title}》`);
+    }
+
+    function deleteStoryFromShelf(storyId) {
+      if (!confirm('确定要从书架中删除这篇故事存档吗？')) return;
+      let shelf = loadShelf().filter(item => item.id !== storyId);
+      if (state.currentStoryId === storyId) { state.currentStoryId = ''; saveState(); }
+      saveShelf(shelf); renderStoryList(); syncControls();
+      showToast('已从书架移除');
+    }
+
+    function startNewStoryBlank() {
+      const hasContent = state.tweets.some(t => (t.html && t.html.replace(/<br>/g, '').trim() !== '') || t.imageDataUrl || t.quote);
+      if (hasContent) {
+        const shouldSave = confirm(`开始新故事前，是否先把当前这篇《${state.currentStoryTitle || '未命名故事'}》保存到书架？\n\n点「确定」保存当前篇并开新故事；点「取消」直接开新故事。`);
+        if (shouldSave) {
+          if (!state.currentStoryId && state.currentStoryTitle === '未命名故事') state.currentStoryTitle = '故事 ' + (loadShelf().length + 1);
+          saveCurrentStoryToShelf(false);
+        }
+      }
+      unlockedMediaIdx = null;
+      const timeVal = (document.getElementById('globalTime').value || state.defaultTime || '10min').trim();
+      const c1 = state.characters[0].id; const c2 = state.characters[1] ? state.characters[1].id : c1;
+      state.currentStoryId = '';
+      state.currentStoryTitle = `新故事 ${loadShelf().length + 1}`;
+      state.focalIndex = 0;
+      state.tweets = [
+        { id: 't_' + Date.now(), isRootPost: true, charId: c1, replyToHandle: '', time: '10:25 AM · Nov 26, 2026', html: '', imageDataUrl: '', imageAspect: 'original', imageWidthPct: 100, imageZoom: 1, imagePanX: 0, imagePanY: 0, quote: null, replies: '', retweets: '', likes: '', bookmarks: '', views: '' },
+        { id: 't_' + (Date.now() + 1), isRootPost: false, charId: c2, replyToHandle: '', time: timeVal, html: '', imageDataUrl: '', imageAspect: 'original', imageWidthPct: 100, imageZoom: 1, imagePanX: 0, imagePanY: 0, quote: null, replies: '', retweets: '', likes: '', bookmarks: '', views: '' }
+      ];
+      saveState(); closeStoryModal(); syncControls(); render();
+      showToast('已开启新故事（角色库已保留）');
+    }
+
+    function renderStoryList() {
+      const container = document.getElementById('storyListContainer');
+      if (!container) return;
+      const shelf = loadShelf();
+      if (shelf.length === 0) {
+        container.innerHTML = `<div style="text-align:center;padding:22px 12px;color:#8899a6;font-size:13px;background:#f8fafb;border-radius:12px;border:1px dashed #cfd9de;">书架还是空的～写完一篇后点击上方「💾 保存 / 更新」就能存下来！</div>`;
+        return;
+      }
+      container.innerHTML = '';
+      shelf.forEach(item => {
+        const isCurrent = item.id === state.currentStoryId;
+        const row = document.createElement('div');
+        row.className = 'story-item' + (isCurrent ? ' active-story' : '');
+        row.onclick = () => isCurrent ? closeStoryModal() : loadStoryFromShelf(item.id);
+        row.innerHTML = `
+          <div class="story-info">
+            <div class="story-title"><span>${escapeHtml(item.title)}</span>${isCurrent ? '<span class="story-badge">当前编辑中</span>' : ''}</div>
+            <div class="story-preview">${escapeHtml(item.preview)}</div>
+            <div class="story-meta">共 ${item.count} 条 · 更新于 ${escapeHtml(item.updatedAt)}</div>
+          </div>
+          <div class="story-actions">
+            <button type="button" class="mini-btn" style="color:#f4212e;" onclick="event.stopPropagation(); deleteStoryFromShelf('${item.id}')">删除</button>
+          </div>
+        `;
+        container.appendChild(row);
+      });
+    }
+
+    function toggleScreenshotMode() {
+      const isOn = document.body.classList.toggle('screenshot-mode');
+      const fab = document.getElementById('exitScreenshotFab');
+      if (isOn && unlockedMediaIdx !== null) {
+        unlockedMediaIdx = null;
+        saveState();
+        render();
+      }
+      document.body.classList.toggle('page-dark', isOn && state.darkMode);
+      if (isOn && document.activeElement) document.activeElement.blur();
+      document.querySelectorAll('.tweet-card.touch-active').forEach(el => el.classList.remove('touch-active'));
+      if (fab) fab.classList.remove('visible');
+      requestAnimationFrame(syncZoomAfterRender);
+      if (isOn) showToast('已进入截屏模式（轻点屏幕可显示/隐藏退出按钮）');
+    }
+
+    // 截屏模式下：点一下显示退出按钮，再点一下隐藏（滑动页面不会误触）
+    let tapStartX = 0, tapStartY = 0;
+    document.addEventListener('pointerdown', (e) => {
+      tapStartX = e.clientX;
+      tapStartY = e.clientY;
+    }, { passive: true });
+
+    document.addEventListener('pointerup', (e) => {
+      if (!document.body.classList.contains('screenshot-mode')) return;
+      if (e.target.closest('#exitScreenshotFab')) return;
+      if (Math.hypot(e.clientX - tapStartX, e.clientY - tapStartY) > 10) return;
+      const fab = document.getElementById('exitScreenshotFab');
+      if (fab) fab.classList.toggle('visible');
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && document.body.classList.contains('screenshot-mode')) toggleScreenshotMode();
+    });
+
+    function getAutoFitZoom() {
+      const availW = Math.max(300, window.innerWidth - 20);
+      if (state.width <= availW) return 100;
+      return Math.max(40, Math.floor((availW / state.width) * 100));
+    }
+
+    function applyZoomLevel(pct) {
+      currentZoom = Math.min(120, Math.max(40, Number(pct)));
+      const scale = currentZoom / 100;
+      const workspace = document.getElementById('workspace');
+      const stage = document.getElementById('zoomStage');
+      const slider = document.getElementById('zoomSlider');
+      const label = document.getElementById('zoomPctLabel');
+      const toolbarWrap = document.getElementById('toolbarWrap');
+      const zoomBar = document.getElementById('zoomBarWrap');
+      if (toolbarWrap && zoomBar) zoomBar.style.top = toolbarWrap.offsetHeight + 'px';
+      if (slider) slider.value = currentZoom;
+      if (label) label.textContent = Math.round(currentZoom) + '%';
+      if (workspace && stage) {
+        workspace.style.transform = `scale(${scale})`;
+        const rawH = workspace.offsetHeight;
+        stage.style.width = Math.ceil(state.width * scale) + 'px';
+        stage.style.height = Math.ceil(rawH * scale) + 'px';
+      }
+    }
+
+    function setManualZoom(val) { autoFitMode = false; applyZoomLevel(val); }
+    function stepZoom(delta) { autoFitMode = false; applyZoomLevel(currentZoom + delta); }
+    function fitZoomToScreen() { autoFitMode = true; applyZoomLevel(getAutoFitZoom()); }
+    function syncZoomAfterRender() {
+      refreshAllCroppedBoxes();
+      autoFitMode ? applyZoomLevel(getAutoFitZoom()) : applyZoomLevel(currentZoom);
+    }
+    window.addEventListener('resize', syncZoomAfterRender);
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    function getCharById(charId) { return state.characters.find(c => c.id === charId) || state.characters[0]; }
+    function isPostRoot(idx) { return idx <= 0 ? true : !!state.tweets[idx].isRootPost; }
+    function getReplyTargetHandle(idx) {
+      if (isPostRoot(idx)) return '';
+      const t = state.tweets[idx];
+      if (t.replyToHandle && t.replyToHandle.trim()) return t.replyToHandle.trim().replace(/^@/, '');
+      const prevChar = getCharById(state.tweets[idx - 1].charId);
+      return prevChar ? prevChar.handle : 'user_a';
+    }
+
+    function getVerifiedBadgeSVG(size = 18) {
+      return `<svg viewBox="0 0 22 22" width="${size}" height="${size}" style="flex-shrink:0;"><path fill="#1d9bf0" d="M20.396 11c-.018-.646-.215-1.275-.57-1.816-.354-.54-.852-.972-1.438-1.246.223-.607.27-1.264.14-1.897-.131-.634-.437-1.218-.882-1.687-.47-.445-1.053-.75-1.687-.882-.633-.13-1.29-.083-1.897.14-.273-.587-.704-1.086-1.245-1.44S11.647 1.62 11 1.604c-.646.017-1.273.213-1.813.568s-.969.854-1.24 1.44c-.608-.223-1.267-.272-1.902-.14-.635.13-1.22.436-1.69.882-.445.47-.749 1.055-.878 1.688-.13.633-.08 1.29.144 1.896-.587.274-1.087.705-1.443 1.245-.356.54-.555 1.17-.574 1.817.02.647.218 1.276.574 1.817.356.54.856.972 1.443 1.245-.224.606-.274 1.263-.144 1.896.13.634.433 1.218.877 1.688.47.443 1.054.747 1.687.878.633.132 1.29.084 1.897-.136.274.586.705 1.084 1.246 1.439.54.354 1.17.551 1.816.569.647-.016 1.276-.213 1.817-.567s.972-.854 1.245-1.44c.604.239 1.266.296 1.903.164.636-.132 1.22-.447 1.68-.907.46-.46.776-1.044.908-1.681s.075-1.299-.165-1.903c.586-.274 1.084-.705 1.439-1.246.354-.54.551-1.17.569-1.816zM9.662 14.85l-3.429-3.428 1.293-1.302 2.072 2.072 4.4-4.794 1.347 1.246z"/></svg>`;
+    }
+
+    function openCharModal() { renderCharList(); document.getElementById('charModal').classList.add('open'); }
+    function closeCharModal() { document.getElementById('charModal').classList.remove('open'); syncControls(); render(); }
+    function renderCharList() {
+      const container = document.getElementById('charListContainer');
+      container.innerHTML = '';
+      state.characters.forEach((c) => {
+        const row = document.createElement('div');
+        row.className = 'char-row';
+        row.innerHTML = `
+          <div class="char-row-avatar" title="点击上传头像" onclick="triggerCharAvatar('${c.id}')">${c.avatarDataUrl ? `<img src="${c.avatarDataUrl}" />` : getDefaultAvatarSVG(44)}</div>
+          <div class="char-row-inputs">
+            <input type="text" value="${escapeHtml(c.name)}" placeholder="显示昵称" oninput="updateCharacter('${c.id}', 'name', this.value)" />
+            <input type="text" value="${escapeHtml(c.handle)}" placeholder="账号 ID（不含@）" oninput="updateCharacter('${c.id}', 'handle', this.value)" />
+            <input type="text" value="${escapeHtml(c.location || '')}" placeholder="位置（主页显示，留空不显示）" oninput="updateCharacter('${c.id}', 'location', this.value)" />
+            <input type="text" value="${escapeHtml(c.website || '')}" placeholder="网址（主页显示，留空不显示）" oninput="updateCharacter('${c.id}', 'website', this.value)" />
+            <label class="char-verified-label"><input type="checkbox" ${c.verified ? 'checked' : ''} onchange="updateCharacter('${c.id}', 'verified', this.checked)" /><span>显示蓝色认证标</span></label>
+          </div>
+          <div class="char-row-btns">
+            <button type="button" class="mini-btn" onclick="triggerCharAvatar('${c.id}')">换头像</button>
+            ${c.avatarDataUrl ? `<button type="button" class="mini-btn" onclick="clearCharAvatar('${c.id}')">默认头像</button>` : ''}
+            <button type="button" class="mini-btn" onclick="triggerCharBanner('${c.id}')">换横幅</button>
+            ${c.bannerDataUrl ? `<button type="button" class="mini-btn" onclick="clearCharBanner('${c.id}')">默认横幅</button>` : ''}
+            <button type="button" class="mini-btn blue" onclick="openProfileForChar('${c.id}')">看主页</button>
+            ${state.characters.length > 1 ? `<button type="button" class="mini-btn" style="color:#f4212e;" onclick="deleteCharacter('${c.id}')">删除</button>` : ''}
+          </div>
+        `;
+        container.appendChild(row);
+      });
+    }
+    function openProfileForChar(charId) { state.defaultCharId = charId; state.layoutMode = 'profile'; saveState(); closeCharModal(); }
+    function addNewCharacter() {
+      const idx = state.characters.length;
+      const letter = idx < 26 ? String.fromCharCode(65 + idx) : String(idx + 1);
+      const lower = idx < 26 ? String.fromCharCode(97 + idx) : String(idx + 1);
+      const newChar = { id: 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5), name: '用户' + letter, handle: 'user_' + lower, verified: false, avatarDataUrl: '', bannerDataUrl: '', bio: '', location: '', website: '', following: '30', followers: '7,769', isFollowing: true, showFollowBtn: true };
+      state.characters.push(newChar);
+      state.defaultCharId = newChar.id;
+      saveState(); renderCharList(); syncControls(); showToast('已新建角色：' + newChar.name);
+    }
+    function updateCharacter(charId, field, value) {
+      const c = state.characters.find(x => x.id === charId);
+      if (!c) return;
+      c[field] = field === 'handle' ? String(value).replace(/^@/, '') : value;
+      saveState();
+    }
+    function deleteCharacter(charId) {
+      if (state.characters.length <= 1) return;
+      state.characters = state.characters.filter(x => x.id !== charId);
+      if (state.defaultCharId === charId) state.defaultCharId = state.characters[0].id;
+      state.tweets.forEach(t => { if (t.charId === charId) t.charId = state.characters[0].id; });
+      saveState(); renderCharList(); syncControls(); render(); showToast('已删除该角色');
+    }
+    let cropSession = null;
+    let cropDragState = null;
+
+    function openCropModal(type, charId, dataUrl) {
+      const vp = document.getElementById('cropViewport');
+      const img = document.getElementById('cropPreviewImg');
+      const title = document.getElementById('cropModalTitle');
+      if (!vp || !img) return;
+
+      vp.classList.toggle('is-avatar', type === 'avatar');
+      vp.classList.toggle('is-banner', type === 'banner');
+      title.textContent = type === 'avatar' ? '调整角色头像构图' : '调整主页横幅背景构图';
+
+      cropSession = { type, charId, dataUrl, zoom: 1, panX: 0, panY: 0 };
+      document.getElementById('cropZoomRange').value = 100;
+      document.getElementById('cropZoomNumber').value = 100;
+
+      document.getElementById('avatarBannerCropModal').classList.add('open');
+      img.onload = () => {
+        requestAnimationFrame(updateCropPreviewLayout);
+      };
+      img.src = dataUrl;
+    }
+
+    function closeCropModal() {
+      document.getElementById('avatarBannerCropModal').classList.remove('open');
+      cropSession = null;
+      cropDragState = null;
+    }
+
+    function updateCropPreviewLayout() {
+      if (!cropSession) return;
+      const vp = document.getElementById('cropViewport');
+      const img = document.getElementById('cropPreviewImg');
+      if (!vp || !img || !img.naturalWidth || !img.naturalHeight) return;
+      const cw = vp.clientWidth;
+      const ch = vp.clientHeight;
+      if (!cw || !ch) return;
+      const { drawW, drawH, x, y } = computeCroppedImageLayout(
+        cw, ch, img.naturalWidth, img.naturalHeight, cropSession.zoom, cropSession.panX, cropSession.panY
+      );
+      img.style.width = drawW + 'px';
+      img.style.height = drawH + 'px';
+      img.style.transform = `translate(${x}px, ${y}px)`;
+    }
+
+    function onCropZoomInput(val) {
+      if (!cropSession) return;
+      const num = Math.max(100, Math.min(300, Math.round(Number(val) || 100)));
+      cropSession.zoom = num / 100;
+      document.getElementById('cropZoomRange').value = num;
+      document.getElementById('cropZoomNumber').value = num;
+      updateCropPreviewLayout();
+    }
+
+    function resetCropTransform() {
+      if (!cropSession) return;
+      cropSession.zoom = 1;
+      cropSession.panX = 0;
+      cropSession.panY = 0;
+      document.getElementById('cropZoomRange').value = 100;
+      document.getElementById('cropZoomNumber').value = 100;
+      updateCropPreviewLayout();
+    }
+
+    function startCropDrag(e) {
+      if (!cropSession) return;
+      const vp = document.getElementById('cropViewport');
+      const img = document.getElementById('cropPreviewImg');
+      if (!vp || !img || !img.naturalWidth) return;
+
+      if (e.touches && e.touches.length === 2) {
+        const dist = Math.hypot(e.touches[1].clientX - e.touches[0].clientX, e.touches[1].clientY - e.touches[0].clientY);
+        cropDragState = { mode: 'pinch', startDist: Math.max(10, dist), origZoom: cropSession.zoom };
+      } else {
+        const pt = e.touches ? e.touches[0] : e;
+        cropDragState = { mode: 'pan', startX: pt.clientX, startY: pt.clientY, origPanX: cropSession.panX, origPanY: cropSession.panY };
+      }
+      if (e.cancelable) e.preventDefault();
+      e.stopPropagation();
+    }
+
+    function onGlobalCropMove(e) {
+      if (!cropDragState || !cropSession) return;
+      const vp = document.getElementById('cropViewport');
+      const img = document.getElementById('cropPreviewImg');
+      if (!vp || !img) return;
+
+      if (e.touches && e.touches.length === 2) {
+        const dist = Math.hypot(e.touches[1].clientX - e.touches[0].clientX, e.touches[1].clientY - e.touches[0].clientY);
+        if (cropDragState.mode !== 'pinch') {
+          cropDragState = { mode: 'pinch', startDist: Math.max(10, dist), origZoom: cropSession.zoom };
+        }
+        const newZoom = Math.max(1, Math.min(3, cropDragState.origZoom * (dist / cropDragState.startDist)));
+        cropSession.zoom = Number(newZoom.toFixed(3));
+        const pct = Math.round(cropSession.zoom * 100);
+        document.getElementById('cropZoomRange').value = pct;
+        document.getElementById('cropZoomNumber').value = pct;
+        updateCropPreviewLayout();
+        if (e.cancelable) e.preventDefault();
+        return;
+      }
+
+      if (cropDragState.mode === 'pan') {
+        const pt = e.touches ? e.touches[0] : e;
+        const dx = pt.clientX - cropDragState.startX;
+        const dy = pt.clientY - cropDragState.startY;
+        const { maxOffsetX, maxOffsetY } = computeCroppedImageLayout(
+          vp.clientWidth, vp.clientHeight, img.naturalWidth, img.naturalHeight, cropSession.zoom, 0, 0
+        );
+        cropSession.panX = maxOffsetX > 0.5 ? Math.max(-1, Math.min(1, cropDragState.origPanX + dx / maxOffsetX)) : 0;
+        cropSession.panY = maxOffsetY > 0.5 ? Math.max(-1, Math.min(1, cropDragState.origPanY + dy / maxOffsetY)) : 0;
+        updateCropPreviewLayout();
+        if (e.cancelable) e.preventDefault();
+      }
+    }
+
+    function endGlobalCropMove() {
+      cropDragState = null;
+    }
+
+    function handleCropWheel(e) {
+      if (!cropSession) return;
+      e.preventDefault();
+      const delta = e.deltaY < 0 ? 10 : -10;
+      onCropZoomInput(Math.round(cropSession.zoom * 100) + delta);
+    }
+
+    window.addEventListener('mousemove', onGlobalCropMove);
+    window.addEventListener('mouseup', endGlobalCropMove);
+    window.addEventListener('touchmove', onGlobalCropMove, { passive: false });
+    window.addEventListener('touchend', endGlobalCropMove);
+
+    function confirmCropSave() {
+      if (!cropSession) return;
+      const img = document.getElementById('cropPreviewImg');
+      if (!img || !img.naturalWidth) return;
+
+      const isAvatar = cropSession.type === 'avatar';
+      // 头像导出 400x400 高清方图，横幅导出 1200x400 (3:1) 高清宽图
+      const outW = isAvatar ? 400 : 1200;
+      const outH = 400;
+      const canvas = document.createElement('canvas');
+      canvas.width = outW;
+      canvas.height = outH;
+      const ctx = canvas.getContext('2d');
+
+      const { drawW, drawH, x, y } = computeCroppedImageLayout(
+        outW, outH, img.naturalWidth, img.naturalHeight, cropSession.zoom, cropSession.panX, cropSession.panY
+      );
+      ctx.drawImage(img, x, y, drawW, drawH);
+
+      const finalDataUrl = canvas.toDataURL('image/jpeg', 0.92);
+      const c = state.characters.find(x => x.id === cropSession.charId);
+      if (c) {
+        if (isAvatar) c.avatarDataUrl = finalDataUrl;
+        else c.bannerDataUrl = finalDataUrl;
+        saveState();
+        renderCharList();
+        render();
+        showToast(isAvatar ? '角色头像已裁剪并保存' : '主页横幅已裁剪并保存');
+      }
+      closeCropModal();
+    }
+
+    function triggerCharAvatar(charId) { pendingCharAvatarId = charId; const inp = document.getElementById('charAvatarInput'); inp.value = ''; inp.click(); }
+    function handleCharAvatarSelected(e) {
+      const file = e.target.files[0]; if (!file || !pendingCharAvatarId) return;
+      const reader = new FileReader();
+      reader.onload = () => { openCropModal('avatar', pendingCharAvatarId, reader.result); };
+      reader.readAsDataURL(file);
+    }
+    function triggerCharBanner(charId) { pendingCharBannerId = charId; const inp = document.getElementById('charBannerInput'); inp.value = ''; inp.click(); }
+    function handleCharBannerSelected(e) {
+      const file = e.target.files[0]; if (!file || !pendingCharBannerId) return;
+      const reader = new FileReader();
+      reader.onload = () => { openCropModal('banner', pendingCharBannerId, reader.result); };
+      reader.readAsDataURL(file);
+    }
+    function clearCharAvatar(charId) { const c = state.characters.find(x => x.id === charId); if (c) c.avatarDataUrl = ''; saveState(); renderCharList(); render(); showToast('已恢复默认头像'); }
+    function clearCharBanner(charId) { const c = state.characters.find(x => x.id === charId); if (c) c.bannerDataUrl = ''; saveState(); renderCharList(); render(); showToast('已恢复默认横幅'); }
+    function setDefaultChar(charId) { state.defaultCharId = charId; saveState(); if (state.layoutMode === 'profile') render(); }
+    function setTweetChar(idx, charId) { state.tweets[idx].charId = charId; saveState(); render(); }
+    function togglePostType(idx) {
+      if (idx === 0) { showToast('第 1 条始终为主帖'); return; }
+      state.tweets[idx].isRootPost = !state.tweets[idx].isRootPost;
+      saveState(); syncControls(); render();
+      showToast(state.tweets[idx].isRootPost ? '已转为独立主帖' : '已转为回复楼层');
+    }
+
+    function openStatsModal(idx) {
+      editingStatsIdx = idx; const t = state.tweets[idx];
+      document.getElementById('statsModalTitle').textContent = `编辑第 ${idx + 1} 条互动数据`;
+      document.getElementById('mReplies').value = t.replies || ''; document.getElementById('mRetweets').value = t.retweets || '';
+      document.getElementById('mLikes').value = t.likes || ''; document.getElementById('mBookmarks').value = t.bookmarks || '';
+      document.getElementById('mViews').value = t.views || ''; document.getElementById('statsModal').classList.add('open');
+    }
+    function closeStatsModal() { document.getElementById('statsModal').classList.remove('open'); editingStatsIdx = null; }
+    function clearModalStats() { ['mReplies', 'mRetweets', 'mLikes', 'mBookmarks', 'mViews'].forEach(id => document.getElementById(id).value = ''); }
+    function saveStatsModal() {
+      if (editingStatsIdx === null) return; const t = state.tweets[editingStatsIdx];
+      t.replies = document.getElementById('mReplies').value.trim(); t.retweets = document.getElementById('mRetweets').value.trim();
+      t.likes = document.getElementById('mLikes').value.trim(); t.bookmarks = document.getElementById('mBookmarks').value.trim();
+      t.views = document.getElementById('mViews').value.trim(); saveState(); closeStatsModal(); render(); showToast('互动数据已更新');
+    }
+
+    function toggleBoldSelection() {
+      document.execCommand('bold', false, null);
+      const active = document.activeElement;
+      if (active && active.classList.contains('tweet-body')) {
+        const idx = Number(active.dataset.idx);
+        if (!isNaN(idx)) { state.tweets[idx].html = active.innerHTML; saveState(); requestAnimationFrame(syncZoomAfterRender); }
+      }
+      updateSelectionPopover();
+    }
+
+    function updateSelectionPopover() {
+      const pop = document.getElementById('formatPopover'); const sel = window.getSelection();
+      if (!sel || sel.isCollapsed || !sel.rangeCount) { pop.style.display = 'none'; return; }
+      const range = sel.getRangeAt(0);
+      const container = range.commonAncestorContainer.nodeType === 1 ? range.commonAncestorContainer : range.commonAncestorContainer.parentElement;
+      if (!container || !container.closest('.tweet-body')) { pop.style.display = 'none'; return; }
+      const rect = range.getBoundingClientRect();
+      pop.style.display = 'flex'; pop.style.left = Math.max(12, rect.left + rect.width / 2 - 65) + 'px'; pop.style.top = Math.max(54, rect.top - 42) + 'px';
+    }
+    document.addEventListener('selectionchange', updateSelectionPopover);
+
+    function rebuildFocalSelect() {
+      const sel = document.getElementById('focalSelect'); if (!sel) return;
+      sel.innerHTML = `<option value="-1">全部未点开（列表流）</option>`;
+      state.tweets.forEach((t, idx) => {
+        const c = getCharById(t.charId); const kind = isPostRoot(idx) ? '主帖' : '回复';
+        sel.innerHTML += `<option value="${idx}">${escapeHtml(`点开第 ${String(idx + 1).padStart(2, '0')} 条（${c.name} · ${kind}）`)}</option>`;
+      });
+      if (state.focalIndex >= state.tweets.length) state.focalIndex = state.tweets.length - 1;
+      sel.value = String(state.focalIndex);
+    }
+
+    function rebuildDefaultCharSelect() {
+      const sel = document.getElementById('defaultCharSelect'); if (!sel) return;
+      sel.innerHTML = state.characters.map(c => `<option value="${c.id}">${escapeHtml(c.name)} (@${escapeHtml(c.handle)})</option>`).join('');
+      if (!state.characters.some(c => c.id === state.defaultCharId)) state.defaultCharId = state.characters[0].id;
+      sel.value = state.defaultCharId; document.getElementById('charCountBadge').textContent = state.characters.length;
+    }
+
+    function setFocalIndex(val) {
+      const idx = Number(val); const prev = state.focalIndex; state.focalIndex = idx;
+      if (idx >= 0 && state.tweets[idx] && !state.tweets[idx].time.includes('·')) state.tweets[idx].time = '10:28 AM · Nov 26, 2026';
+      if (prev >= 0 && prev !== idx && state.tweets[prev] && state.tweets[prev].time.includes('·')) state.tweets[prev].time = state.defaultTime || '10min';
+      saveState(); syncControls(); render();
+      showToast(idx === -1 ? '已切换为：全部未点开' : `已点开第 ${idx + 1} 条详情页`);
+    }
+
+    function toggleFocalOnCard(idx) { state.focalIndex === idx ? setFocalIndex(-1) : setFocalIndex(idx); }
+
+    function syncControls() {
+      const shelf = loadShelf();
+      document.getElementById('storyCountBadge').textContent = shelf.length;
+      document.getElementById('currentStoryLabel').textContent = state.currentStoryTitle || '未命名故事';
+      const isProfile = state.layoutMode === 'profile';
+      document.getElementById('modeProfileBtn').classList.toggle('active', isProfile);
+      document.getElementById('modeSplitBtn').classList.toggle('active', state.layoutMode === 'split');
+      document.getElementById('modeMergeBtn').classList.toggle('active', state.layoutMode === 'merge');
+      ['avatarSizeGroup', 'focalGroup', 'timeGroup', 'fontGroup','boldBtn', 'addRootBtn', 'addReplyBtn', 'clearBtn'].forEach(id => {
+        const el = document.getElementById(id); if (el) el.style.display = isProfile ? 'none' : '';
+      });
+      rebuildDefaultCharSelect(); rebuildFocalSelect();
+      document.getElementById('mainExportBtn').textContent = isProfile ? '保存主页 PNG' : (state.layoutMode === 'merge' ? '保存长图 PNG' : '生成全部 PNG');
+      document.getElementById('globalTime').value = state.defaultTime || '10min';
+      document.getElementById('widthRange').value = state.width;
+      document.getElementById('widthInput').value = state.width;
+      const avSize = Number(state.avatarSize) || 44;
+      document.getElementById('avatarSizeRange').value = avSize;
+      document.getElementById('avatarSizeInput').value = avSize;
+      const uSize = Number(state.userFontSize) || 16;
+      document.getElementById('userFontSizeRange').value = uSize;
+      document.getElementById('userFontSizeInput').value = uSize;
+      document.getElementById('fontSizeRange').value = state.fontSize;
+      document.getElementById('fontSizeInput').value = state.fontSize;
+      document.getElementById('watermarkText').value = state.watermarkText;
+      document.getElementById('watermarkOpacity').value = state.watermarkOpacity;
+      document.getElementById('watermarkOpacityInput').value = Math.round((Number(state.watermarkOpacity) || 0.06) * 100);
+      document.getElementById('darkModeToggle').checked = state.darkMode; 
+      applyToolbarCollapseState();
+    }
+
+    function setLayoutMode(mode) {
+      unlockedMediaIdx = null;
+      state.layoutMode = mode; saveState(); syncControls(); render();
+      const map = { profile: '角色主页', merge: '拼成整张长图', split: '分开独立单图' };
+      showToast('已切换为：' + map[mode]);
+    }
+
+    document.getElementById('globalTime').addEventListener('input', (e) => { state.defaultTime = e.target.value; saveState(); });
+    function applyAllTimeFromInput() {
+      const val = document.getElementById('globalTime').value.trim() || '10min';
+      state.defaultTime = val; state.tweets.forEach((t, idx) => { if (idx !== state.focalIndex) t.time = val; });
+      saveState(); render(); showToast('已同步时间：' + val);
+    }
+
+    function updateWidth(val) {
+      const num = Math.max(320, Math.min(900, Math.round(Number(val) || 640)));
+      state.width = num;
+      document.getElementById('widthRange').value = num;
+      document.getElementById('widthInput').value = num;
+      saveState();
+      document.querySelectorAll('.tweet-card, .card-controls, .merged-shell, .single-card-shell, .profile-card').forEach(el => { el.style.width = num + 'px'; });
+      requestAnimationFrame(syncZoomAfterRender);
+    }
+    function updateAvatarSize(val) {
+      const num = Math.max(32, Math.min(68, Math.round(Number(val) || 44)));
+      state.avatarSize = num;
+      document.getElementById('avatarSizeRange').value = num;
+      document.getElementById('avatarSizeInput').value = num;
+      saveState();
+      render();
+    }
+    function updateUserFontSize(val) {
+      const num = Math.max(12, Math.min(26, Number(val) || 16));
+      state.userFontSize = num;
+      document.getElementById('userFontSizeRange').value = num;
+      document.getElementById('userFontSizeInput').value = num;
+      saveState(); render();
+    }
+    function updateFontSize(val) {
+      const num = Math.max(12, Math.min(28, Number(val) || 17.5));
+      state.fontSize = num;
+      document.getElementById('fontSizeRange').value = num;
+      document.getElementById('fontSizeInput').value = num;
+      saveState(); render();
+    }
+    function updateWatermark() {
+      state.watermarkText = document.getElementById('watermarkText').value;
+      state.watermarkOpacity = Number(document.getElementById('watermarkOpacity').value);
+      document.getElementById('watermarkOpacityInput').value = Math.round(state.watermarkOpacity * 100);
+      saveState(); render();
+    }
+    function updateWatermarkFromPct(pctVal) {
+      const pct = Math.max(1, Math.min(30, Math.round(Number(pctVal) || 6)));
+      state.watermarkOpacity = Number((pct / 100).toFixed(2));
+      document.getElementById('watermarkOpacity').value = state.watermarkOpacity;
+      document.getElementById('watermarkOpacityInput').value = pct;
+      saveState(); render();
+    }
+    function toggleDarkMode() { state.darkMode = document.getElementById('darkModeToggle').checked; document.body.classList.toggle('page-dark', document.body.classList.contains('screenshot-mode') && state.darkMode); saveState(); render(); }
+    function toggleEndCap() { state.endCap = document.getElementById('endCapToggle').checked; saveState(); render(); }
+
+    function triggerTweetImage(idx, append = false) {
+      pendingImageIdx = idx;
+      pendingImageAppend = !!append;
+      const inp = document.getElementById('tweetImageInput');
+      inp.value = '';
+      inp.click();
+    }
+
+    function handleTweetImageSelected(e) {
+      const files = Array.from(e.target.files || []);
+      if (files.length === 0 || pendingImageIdx === null) return;
+      const t = state.tweets[pendingImageIdx];
+      const existing = pendingImageAppend ? (t.images || []) : [];
+      const remain = Math.max(0, 4 - existing.length);
+      if (remain === 0) { showToast('每条推文最多支持 4 张图片'); return; }
+      const selected = files.slice(0, remain);
+
+      Promise.all(selected.map(file => new Promise(resolve => {
+        const reader = new FileReader();
+        reader.onload = () => resolve({ url: reader.result, zoom: 1, panX: 0, panY: 0 });
+        reader.readAsDataURL(file);
+      }))).then(newItems => {
+        t.images = existing.concat(newItems);
+        if (t.images.length > 1 && (!t.imageAspect || t.imageAspect === 'original')) {
+          t.imageAspect = '4:3';
+        } else if (t.images.length === 1 && !pendingImageAppend) {
+          t.imageAspect = 'original';
+        }
+        unlockedMediaTarget = null;
+        saveState();
+        render();
+        showToast(t.images.length > 1
+          ? `已添加 ${t.images.length} 张图片（统一比例，可各自点“调构图”）`
+          : '已导入完整原图（点“尺寸”可调比例与卡片大小）');
+      });
+    }
+
+    function removeSingleTweetImage(tweetIdx, imgIdx) {
+      const t = state.tweets[tweetIdx];
+      if (!t || !t.images) return;
+      t.images.splice(imgIdx, 1);
+      if (unlockedMediaTarget && unlockedMediaTarget.tweetIdx === tweetIdx) unlockedMediaTarget = null;
+      saveState();
+      render();
+      showToast('已移除该张图片');
+    }
+
+    function removeAllTweetImages(tweetIdx) {
+      const t = state.tweets[tweetIdx];
+      if (!t) return;
+      t.images = [];
+      if (unlockedMediaTarget && unlockedMediaTarget.tweetIdx === tweetIdx) unlockedMediaTarget = null;
+      saveState();
+      render();
+      showToast('已清空配图');
+    }
+
+    function addPost(asRoot = false, index = state.tweets.length) {
+      unlockedMediaIdx = null;
+      const timeVal = (document.getElementById('globalTime').value || state.defaultTime || '10min').trim();
+      if (state.focalIndex >= index) state.focalIndex += 1;
+      state.tweets.splice(index, 0, { id: 't_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), isRootPost: !!asRoot, charId: state.defaultCharId || state.characters[0].id, replyToHandle: '', time: timeVal, html: '', imageDataUrl: '', imageAspect: 'original', imageWidthPct: 100, imageZoom: 1, imagePanX: 0, imagePanY: 0, quote: null, replies: '', retweets: '', likes: '', bookmarks: '', views: '' });
+      saveState(); syncControls(); render(); showToast(asRoot ? '已添加一条新主帖' : '已添加一条新回复');
+    }
+
+    function moveTweet(index, delta) {
+      unlockedMediaIdx = null;
+      const target = index + delta; if (target < 0 || target >= state.tweets.length) return;
+      const temp = state.tweets[index]; state.tweets[index] = state.tweets[target]; state.tweets[target] = temp;
+      if (state.tweets.length > 0) state.tweets[0].isRootPost = true;
+      if (state.focalIndex === index) state.focalIndex = target;
+      else if (state.focalIndex === target) state.focalIndex = index;
+      saveState(); syncControls(); render();
+    }
+
+    function deleteTweet(index) {
+      if (state.tweets.length <= 1) { showToast('至少保留 1 条内容'); return; }
+      unlockedMediaIdx = null;
+      state.tweets.splice(index, 1);
+      if (state.tweets.length > 0) state.tweets[0].isRootPost = true;
+      if (state.focalIndex === index) state.focalIndex = -1;
+      else if (state.focalIndex > index) state.focalIndex -= 1;
+      saveState(); syncControls(); render(); showToast('已删除该条');
+    }
+
+    function clearAllBlank() {
+      if (!confirm('确定要清空当前页面的所有文案和配图吗？（书架存档和角色库会保留）')) return;
+      unlockedMediaIdx = null;
+      const timeVal = (document.getElementById('globalTime').value || state.defaultTime || '10min').trim();
+      const c1 = state.characters[0].id;
+      const c2 = state.characters[1] ? state.characters[1].id : c1;
+      state.focalIndex = 0;
+      state.tweets = [
+        { id: 't_' + Date.now(), isRootPost: true, charId: c1, replyToHandle: '', time: '10:25 AM · Nov 26, 2026', html: '', imageDataUrl: '', imageAspect: 'original', imageWidthPct: 100, imageZoom: 1, imagePanX: 0, imagePanY: 0, quote: null, replies: '', retweets: '', likes: '', bookmarks: '', views: '' },
+        { id: 't_' + (Date.now() + 1), isRootPost: false, charId: c2, replyToHandle: '', time: timeVal, html: '', imageDataUrl: '', imageAspect: 'original', imageWidthPct: 100, imageZoom: 1, imagePanX: 0, imagePanY: 0, quote: null, replies: '', retweets: '', likes: '', bookmarks: '', views: '' }
+      ];
+      saveState(); syncControls(); render(); showToast('已清空当前编辑区');
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function getDefaultAvatarSVG(size = 44) {
+      return `<svg viewBox="0 0 24 24" width="${Math.round(size * 0.58)}" height="${Math.round(size * 0.58)}" fill="#536471"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>`;
+    }
+
+    function buildWatermarkHTML() {
+      const txt = (state.watermarkText || '').trim();
+      if (!txt) return '';
+      const color = state.darkMode ? `rgba(255,255,255,${state.watermarkOpacity})` : `rgba(15,20,25,${state.watermarkOpacity})`;
+      let items = '';
+      for (let i = 0; i < 24; i++) items += `<span class="watermark-item" style="color:${color};">${escapeHtml(txt)}</span>`;
+      return `<div class="watermark-layer">${items}</div>`;
+    }
+
+    function buildQuoteCardHTML(t, idx) {
+      if (!t.quote) return '';
+      const q = t.quote;
+      const presetChar = q.charId ? getCharById(q.charId) : null;
+      const avatarUrl = (presetChar && presetChar.avatarDataUrl) ? presetChar.avatarDataUrl : (q.avatarDataUrl || '');
+      return `
+        <div class="quote-card-box">
+          <button type="button" class="quote-remove-btn" onclick="removeQuoteCard(${idx})">✕ 移除引用</button>
+          <div class="quote-card-header">
+            <span class="quote-card-avatar">${avatarUrl ? `<img src="${avatarUrl}" />` : getDefaultAvatarSVG(20)}</span>
+            <span class="quote-card-name">${escapeHtml(q.name || '用户B')}${q.verified ? getVerifiedBadgeSVG(15) : ''}</span>
+            <span class="quote-card-meta">@${escapeHtml((q.handle || 'user_b').replace(/^@/, ''))} · ${escapeHtml(q.time || '14小时')}</span>
+          </div>
+          <div class="quote-card-body" contenteditable="true" data-idx="${idx}" oninput="updateQuoteTextInline(${idx}, this.innerText)">${escapeHtml(q.text || '')}</div>
+          ${q.imageDataUrl ? `<div class="quote-card-img"><img src="${q.imageDataUrl}" /></div>` : ''}
+        </div>
+      `;
+    }
+
+    function buildMediaHTML(t, idx) {
+      const imgs = t.images || [];
+      if (imgs.length === 0) return '';
+      const wPct = Number(t.imageWidthPct) || 100;
+      const count = Math.min(4, imgs.length);
+      const isMulti = count > 1;
+      const ratio = isMulti
+        ? ((t.imageAspect && t.imageAspect !== 'original') ? t.imageAspect : '4:3')
+        : (t.imageAspect || 'original');
+      const canAddMore = count < 4;
+
+      // 单图 + 原图完整比例
+      if (!isMulti && ratio === 'original') {
+        return `
+          <div class="tweet-media-group is-single is-original" data-tweet-idx="${idx}" style="width:${wPct}%;">
+            <div class="media-group-toolbar">
+              ${canAddMore ? `<button type="button" class="media-pill-btn" onclick="event.stopPropagation(); triggerTweetImage(${idx}, true)">+ 加图</button>` : ''}
+              <button type="button" class="media-pill-btn" onclick="event.stopPropagation(); openMediaSizeModal(${idx}, 0)">📐 尺寸/大小</button>
+              <button type="button" class="media-pill-btn danger" onclick="event.stopPropagation(); removeAllTweetImages(${idx})">✕</button>
+            </div>
+            <img src="${imgs[0].url}" onload="requestAnimationFrame(syncZoomAfterRender)" draggable="false" />
+          </div>
+        `;
+      }
+
+      // 统一比例网格（单图裁剪 或 2~4 多图）
+      const cssAspect = ratio.replace(':', '/');
+      const cellsHtml = imgs.slice(0, 4).map((im, imgIdx) => {
+        const unlocked = isUnlockedCell(idx, imgIdx);
+        // 3 图时第 1 张占两行，其余单元格全部按统一比例渲染
+        const cellAspectStyle = `aspect-ratio:${cssAspect};`;
+        return `
+          <div class="media-cell${unlocked ? ' is-unlocked' : ''}"
+               data-tweet-idx="${idx}"
+               data-img-idx="${imgIdx}"
+               style="${cellAspectStyle}"
+               onmousedown="startMediaDrag(event, ${idx}, ${imgIdx})"
+               ontouchstart="startMediaDrag(event, ${idx}, ${imgIdx})"
+               onwheel="handleMediaWheelZoom(event, ${idx}, ${imgIdx})">
+            <div class="media-cell-toolbar">
+              <button type="button" class="media-pill-btn${unlocked ? ' active' : ''}" onclick="event.stopPropagation(); toggleMediaUnlock(${idx}, ${imgIdx})">${unlocked ? '🔓 调整中' : '✋ 调构图'}</button>
+              ${isMulti ? `<button type="button" class="media-pill-btn danger" onclick="event.stopPropagation(); removeSingleTweetImage(${idx}, ${imgIdx})">✕</button>` : ''}
+            </div>
+            ${unlocked ? `
+              <div class="media-lock-bar">
+                <span class="media-drag-hint">✋ 拖动 · 双指缩放</span>
+                <button type="button" class="media-lock-confirm-btn" onclick="event.stopPropagation(); lockMediaPosition(true)">✓ 锁定</button>
+              </div>
+            ` : ''}
+            <img src="${im.url}" onload="layoutMediaCell(this.parentElement); requestAnimationFrame(syncZoomAfterRender)" draggable="false" />
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="tweet-media-group" data-tweet-idx="${idx}" style="width:${wPct}%;">
+          <div class="media-group-toolbar">
+            ${canAddMore ? `<button type="button" class="media-pill-btn" onclick="event.stopPropagation(); triggerTweetImage(${idx}, true)">+ 加图(${count}/4)</button>` : ''}
+            <button type="button" class="media-pill-btn" onclick="event.stopPropagation(); openMediaSizeModal(${idx}, 0)">📐 比例/大小</button>
+            <button type="button" class="media-pill-btn danger" onclick="event.stopPropagation(); removeAllTweetImages(${idx})">✕</button>
+          </div>
+          <div class="tweet-media-grid count-${count}">
+            ${cellsHtml}
+          </div>
+        </div>
+      `;
+    }
+    function buildActionsHTML(t, idx, isFocal = false) {
+      const iconSize = isFocal ? 20 : 18;
+      const cls = isFocal ? 'focal-actions' : 'tweet-actions';
+      return `
+        <div class="${cls}">
+          <span class="action-item" onclick="openStatsModal(${idx})" title="点击编辑互动数">
+            <svg viewBox="0 0 24 24" width="${iconSize}" height="${iconSize}" fill="currentColor"><path d="M1.751 10c0-4.42 3.584-8 8.005-8h4.366c4.49 0 8.129 3.64 8.129 8.13 0 2.96-1.607 5.68-4.196 7.11l-8.054 4.46v-3.69h-.067c-4.49.1-8.183-3.51-8.183-8.01zm8.005-6c-3.317 0-6.005 2.69-6.005 6 0 3.37 2.77 6.08 6.138 6.01l.351-.01h1.761v2.3l5.087-2.81c1.951-1.08 3.163-3.13 3.163-5.36 0-3.39-2.744-6.13-6.129-6.13H9.756z"/></svg>
+            <span class="stat-num" contenteditable="true" data-hint="评" oninput="updateStatInline(${idx},'replies',this.innerText)">${escapeHtml(t.replies)}</span>
+          </span>
+          <span class="action-item" onclick="openStatsModal(${idx})" title="点击编辑互动数">
+            <svg viewBox="0 0 24 24" width="${iconSize}" height="${iconSize}" fill="currentColor"><path d="M4.5 3.88l4.432 4.14-1.364 1.46L5.5 7.55V16c0 1.1.896 2 2 2H13v2H7.5c-2.209 0-4-1.79-4-4V7.55L1.432 9.48.068 8.02 4.5 3.88zM16.5 6H11V4h5.5c2.209 0 4 1.79 4 4v8.45l2.068-1.93 1.364 1.46-4.432 4.14-4.432-4.14 1.364-1.46 2.068 1.93V8c0-1.1-.896-2-2-2z"/></svg>
+            <span class="stat-num" contenteditable="true" data-hint="转" oninput="updateStatInline(${idx},'retweets',this.innerText)">${escapeHtml(t.retweets)}</span>
+          </span>
+          <span class="action-item" onclick="openStatsModal(${idx})" title="点击编辑互动数">
+            <svg viewBox="0 0 24 24" width="${iconSize}" height="${iconSize}" fill="currentColor"><path d="M16.697 5.5c-1.222-.06-2.679.51-3.89 2.16l-.805 1.09-.806-1.09C9.984 6.01 8.526 5.44 7.304 5.5c-1.243.07-2.349.78-2.91 1.91-.552 1.12-.633 2.78.479 4.82 1.074 1.97 3.257 4.27 7.129 6.61 3.87-2.34 6.052-4.64 7.126-6.61 1.111-2.04 1.03-3.7.477-4.82-.561-1.13-1.666-1.84-2.908-1.91zm4.187 7.69c-1.351 2.48-4.001 5.12-8.379 7.67l-.503.3-.504-.3c-4.379-2.55-7.029-5.19-8.382-7.67-1.36-2.5-1.41-4.86-.514-6.67.887-1.79 2.647-2.91 4.601-3.01 1.651-.09 3.368.56 4.798 2.01 1.429-1.45 3.146-2.1 4.796-2.01 1.954.1 3.714 1.22 4.601 3.01.896 1.81.846 4.17-.514 6.67z"/></svg>
+            <span class="stat-num" contenteditable="true" data-hint="赞" oninput="updateStatInline(${idx},'likes',this.innerText)">${escapeHtml(t.likes)}</span>
+          </span>
+          ${!isFocal ? `
+          <span class="action-item" onclick="openStatsModal(${idx})" title="点击编辑互动数">
+            <svg viewBox="0 0 24 24" width="${iconSize}" height="${iconSize}" fill="currentColor"><path d="M8.75 21V3h2v18h-2zM18 21V8.5h2V21h-2zM4 21l.004-10h2L6 21H4zm9.248 0v-7h2v7h-2z"/></svg>
+            <span class="stat-num" contenteditable="true" data-hint="看" oninput="updateStatInline(${idx},'views',this.innerText)">${escapeHtml(t.views)}</span>
+          </span>` : ''}
+          <span class="action-group-right">
+            <span class="action-item" onclick="openStatsModal(${idx})">
+              <svg viewBox="0 0 24 24" width="${iconSize}" height="${iconSize}" fill="currentColor"><path d="M4 4.5C4 3.12 5.119 2 6.5 2h11C18.881 2 20 3.12 20 4.5v18.44l-8-5.71-8 5.71V4.5zM6.5 4c-.276 0-.5.22-.5.5v14.56l6-4.29 6 4.29V4.5c0-.28-.224-.5-.5-.5h-11z"/></svg>
+              ${isFocal ? `<span class="stat-num" contenteditable="true" data-hint="藏" oninput="updateStatInline(${idx},'bookmarks',this.innerText)">${escapeHtml(t.bookmarks)}</span>` : ''}
+            </span>
+            <svg viewBox="0 0 24 24" width="${iconSize}" height="${iconSize}" fill="currentColor"><path d="M12 2.59l5.7 5.7-1.41 1.42L13 6.41V16h-2V6.41l-3.3 3.3-1.41-1.42L12 2.59zM21 15l-.02 3.51c0 1.38-1.12 2.49-2.5 2.49H5.5C4.11 21 3 19.88 3 18.5V15h2v3.5c0 .28.22.5.5.5h12.98c.28 0 .5-.22.5-.5L19 15h2z"/></svg>
+          </span>
+        </div>
+      `;
+    }
+
+    function updateStatInline(idx, key, val) {
+      if (!state.tweets[idx]) return;
+      state.tweets[idx][key] = val.trim();
+      saveState();
+    }
+
+    function updateTweetTimeInline(idx, val) {
+      if (!state.tweets[idx]) return;
+      state.tweets[idx].time = val.trim();
+      saveState();
+    }
+
+    function updateReplyTargetInline(idx, val) {
+      if (!state.tweets[idx]) return;
+      state.tweets[idx].replyToHandle = val.trim().replace(/^@/, '');
+      saveState();
+    }
+
+    function buildSingleTweetCard(t, idx, hasPrevConnected, hasNextConnected) {
+      const char = getCharById(t.charId);
+      const isRoot = isPostRoot(idx);
+      const isFocal = state.focalIndex === idx;
+      const avSize = Number(state.avatarSize) || 44;
+      const uSize = Number(state.userFontSize) || 16;
+      const bSize = Number(state.fontSize) || 17.5;
+      const darkCls = state.darkMode ? ' dark' : '';
+      const dividerCls = (state.layoutMode === 'merge' && idx > 0 && isRoot && !hasPrevConnected) ? ' new-root-divider' : '';
+
+      const charOptions = state.characters.map(c =>
+        `<option value="${c.id}" ${c.id === char.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`
+      ).join('');
+
+      const hoverToolsHTML = `
+        <div class="hover-tools" onclick="event.stopPropagation()">
+          <select class="char-select" onchange="setTweetChar(${idx}, this.value)">${charOptions}</select>
+          <button type="button" class="mini-btn ${isFocal ? 'active-pill' : ''}" onclick="toggleFocalOnCard(${idx})">${isFocal ? '取消详情' : '点开详情'}</button>
+          ${idx > 0 ? `<button type="button" class="mini-btn" onclick="togglePostType(${idx})">${isRoot ? '转回复' : '转主帖'}</button>` : ''}
+          <button type="button" class="mini-btn" onclick="triggerTweetImage(${idx})">🖼 图</button>
+          <button type="button" class="mini-btn" onclick="openQuoteModal(${idx})">🔁 引用</button>
+          <button type="button" class="mini-btn" onclick="openStatsModal(${idx})">📊 数据</button>
+          <button type="button" class="mini-btn" onclick="addPost(false, ${idx + 1})">+回复</button>
+          <button type="button" class="mini-btn" onclick="moveTweet(${idx}, -1)">↑</button>
+          <button type="button" class="mini-btn" onclick="moveTweet(${idx}, 1)">↓</button>
+          <button type="button" class="mini-btn" style="color:#f4212e;" onclick="deleteTweet(${idx})">删</button>
+        </div>
+      `;
+
+      const moreIconSVG = `<svg viewBox="0 0 24 24" width="18" height="18" fill="#536471" style="flex-shrink:0;"><path d="M3 12c0-1.1.9-2 2-2s2 .9 2 2-.9 2-2 2-2-.9-2-2zm9 2c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm7 0c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2z"/></svg>`;
+
+      if (isFocal) {
+        const replyHandle = getReplyTargetHandle(idx);
+        return `
+          <div class="tweet-card focal-post${darkCls}${dividerCls}${hasNextConnected ? ' focal-divider-bottom' : ''}" style="width:${state.width}px;--avatar-size:${avSize}px;" onclick="this.classList.toggle('touch-active')">
+            ${buildWatermarkHTML()}
+            ${hoverToolsHTML}
+            <div class="focal-header">
+              <div class="focal-user">
+                <div class="avatar-circle" onclick="event.stopPropagation(); triggerCharAvatar('${char.id}')">
+                  ${char.avatarDataUrl ? `<img src="${char.avatarDataUrl}" />` : getDefaultAvatarSVG(avSize)}
+                </div>
+                <div class="focal-names" style="font-size:${uSize}px;">
+                  <span class="display-name">${escapeHtml(char.name)}${char.verified ? getVerifiedBadgeSVG(18) : ''}</span>
+                  <span class="handle-sub" style="font-size:${Math.max(12, uSize - 1.5)}px;">@${escapeHtml(char.handle)}</span>
+                </div>
+              </div>
+              ${moreIconSVG}
+            </div>
+            ${!isRoot ? `<div class="replying-to">回复 <span class="mention">@<span class="editable-inline" contenteditable="true" oninput="updateReplyTargetInline(${idx}, this.innerText)">${escapeHtml(replyHandle)}</span></span></div>` : ''}
+            <div class="tweet-body" contenteditable="true" data-idx="${idx}" data-placeholder="点击输入正文内容……" style="font-size:${bSize + 1}px;" oninput="updateTweetHtml(${idx}, this.innerHTML)">${t.html || ''}</div>
+            ${buildMediaHTML(t, idx)}
+            ${buildQuoteCardHTML(t, idx)}
+            <div class="focal-meta-line">
+              <span class="editable-inline" contenteditable="true" oninput="updateTweetTimeInline(${idx}, this.innerText)">${escapeHtml(t.time)}</span>
+              ${t.views ? ` · <strong style="color:${state.darkMode ? '#e7e9ea' : '#0f1419'};">${escapeHtml(t.views)}</strong> 查看` : ''}
+            </div>
+            ${buildActionsHTML(t, idx, true)}
+          </div>
+        `;
+      }
+
+      const replyHandle = getReplyTargetHandle(idx);
+      return `
+        <div class="tweet-card${darkCls}${dividerCls}" style="width:${state.width}px;--avatar-size:${avSize}px;" onclick="this.classList.toggle('touch-active')">
+          ${buildWatermarkHTML()}
+          ${hoverToolsHTML}
+          ${hasPrevConnected ? `<div class="thread-line-top"></div>` : ''}
+          ${hasNextConnected ? `<div class="thread-line-bottom"></div>` : ''}
+          <div class="avatar-col">
+            <div class="avatar-circle" onclick="event.stopPropagation(); triggerCharAvatar('${char.id}')">
+              ${char.avatarDataUrl ? `<img src="${char.avatarDataUrl}" />` : getDefaultAvatarSVG(avSize)}
+            </div>
+          </div>
+          <div class="content-col">
+            <div class="tweet-header">
+              <div class="user-meta" style="font-size:${uSize}px;">
+                <span class="display-name">${escapeHtml(char.name)}${char.verified ? getVerifiedBadgeSVG(17) : ''}</span>
+                <span class="handle-time" style="font-size:${Math.max(12, uSize - 1)}px;">@${escapeHtml(char.handle)} · <span class="editable-inline" contenteditable="true" oninput="updateTweetTimeInline(${idx}, this.innerText)">${escapeHtml(t.time)}</span></span>
+              </div>
+              ${moreIconSVG}
+            </div>
+            ${!isRoot ? `<div class="replying-to" style="font-size:${Math.max(12, bSize - 2.5)}px;">回复 <span class="mention">@<span class="editable-inline" contenteditable="true" oninput="updateReplyTargetInline(${idx}, this.innerText)">${escapeHtml(replyHandle)}</span></span></div>` : ''}
+            <div class="tweet-body" contenteditable="true" data-idx="${idx}" data-placeholder="${isRoot ? '点击输入主帖内容……' : '点击输入回复内容……'}" style="font-size:${bSize}px;" oninput="updateTweetHtml(${idx}, this.innerHTML)">${t.html || ''}</div>
+            ${buildMediaHTML(t, idx)}
+            ${buildQuoteCardHTML(t, idx)}
+            ${buildActionsHTML(t, idx, false)}
+          </div>
+        </div>
+      `;
+    }
+
+    function updateTweetHtml(idx, html) {
+      if (!state.tweets[idx]) return;
+      state.tweets[idx].html = html;
+      saveState();
+      requestAnimationFrame(syncZoomAfterRender);
+    }
+
+    function toggleCharFollowState(charId) {
+      const c = getCharById(charId);
+      c.isFollowing = !c.isFollowing;
+      saveState(); render();
+    }
+
+    function toggleCharFollowBtnVisibility(charId) {
+      const c = getCharById(charId);
+      c.showFollowBtn = c.showFollowBtn === false ? true : false;
+      saveState(); render();
+    }
+
+    function renderProfileCard(workspace) {
+      const char = getCharById(state.defaultCharId);
+      const uSize = Number(state.userFontSize) || 16;
+      const darkCls = state.darkMode ? ' dark' : '';
+      const hasLocation = !!(char.location && char.location.trim());
+      const hasWebsite = !!(char.website && char.website.trim());
+
+      const wrap = document.createElement('div');
+      wrap.className = 'card-wrapper';
+      wrap.innerHTML = `
+        <div class="card-controls" style="width:${state.width}px;">
+          <div class="card-controls-left">
+            <button type="button" class="mini-btn" onclick="triggerCharBanner('${char.id}')">🖼 换横幅</button>
+            ${char.bannerDataUrl ? `<button type="button" class="mini-btn" onclick="clearCharBanner('${char.id}')">清空横幅</button>` : ''}
+            <button type="button" class="mini-btn" onclick="triggerCharAvatar('${char.id}')">👤 换头像</button>
+            <button type="button" class="mini-btn blue" onclick="openProfileMetaModal()">📍 位置 / 网址</button>
+          </div>
+          <div class="card-controls-right">
+            <button type="button" class="mini-btn" onclick="toggleCharFollowBtnVisibility('${char.id}')">${char.showFollowBtn === false ? '显示关注钮' : '隐藏关注钮'}</button>
+            <button type="button" class="mini-btn" onclick="openCharModal()">编辑资料</button>
+          </div>
+        </div>
+        <div class="profile-card${darkCls}" id="profileCardCapture" style="width:${state.width}px;">
+          ${buildWatermarkHTML()}
+          <div class="profile-banner" onclick="triggerCharBanner('${char.id}')">
+            ${char.bannerDataUrl ? `<img src="${char.bannerDataUrl}" />` : ''}
+            <span class="banner-hint">点击更换主页横幅背景</span>
+          </div>
+          <div class="profile-body">
+            <div class="profile-avatar-row">
+              <div class="profile-avatar-wrap" onclick="triggerCharAvatar('${char.id}')">
+                ${char.avatarDataUrl ? `<img src="${char.avatarDataUrl}" />` : getDefaultAvatarSVG(96)}
+              </div>
+              ${char.showFollowBtn !== false ? `
+                <button type="button" class="follow-pill ${char.isFollowing ? '' : 'not-following'}" onclick="toggleCharFollowState('${char.id}')">
+                  ${char.isFollowing ? '正在关注' : '关注'}
+                </button>
+              ` : ''}
+            </div>
+            <div class="profile-name-row" style="font-size:${uSize + 5}px;">
+              <span class="editable-inline" contenteditable="true" oninput="updateCharacter('${char.id}','name',this.innerText)">${escapeHtml(char.name)}</span>
+              ${char.verified ? getVerifiedBadgeSVG(20) : ''}
+            </div>
+            <div class="profile-handle" style="font-size:${uSize - 1}px;">@<span class="editable-inline" contenteditable="true" oninput="updateCharacter('${char.id}','handle',this.innerText)">${escapeHtml(char.handle)}</span></div>
+            <div class="profile-bio" contenteditable="true" style="font-size:${uSize}px;" oninput="updateCharacter('${char.id}','bio',this.innerText)">${escapeHtml(char.bio || '')}</div>
+            ${(hasLocation || hasWebsite) ? `
+              <div class="profile-meta-extra">
+                ${hasLocation ? `
+                  <span class="profile-meta-item">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
+                    <span>${escapeHtml(char.location)}</span>
+                  </span>
+                ` : ''}
+                ${hasWebsite ? `
+                  <span class="profile-meta-item">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M18.36 5.64c-1.95-1.96-5.11-1.96-7.07 0L9.88 7.05 8.46 5.64l1.42-1.42c2.73-2.73 7.16-2.73 9.9 0 2.73 2.74 2.73 7.17 0 9.9l-1.42 1.42-1.41-1.42 1.41-1.41c1.96-1.96 1.96-5.12 0-7.07zm-2.12 3.53l-7.07 7.07-1.41-1.41 7.07-7.07 1.41 1.41zm-12.02.71l1.42-1.42 1.41 1.42-1.41 1.41c-1.96 1.96-1.96 5.12 0 7.07 1.95 1.96 5.11 1.96 7.07 0l1.41-1.41 1.42 1.41-1.42 1.42c-2.73 2.73-7.16 2.73-9.9 0-2.73-2.74-2.73-7.17 0-9.9z"/></svg>
+                    <span class="profile-url-text">${escapeHtml(char.website)}</span>
+                  </span>
+                ` : ''}
+              </div>
+            ` : ''}
+            <div class="profile-stats">
+              <span><strong class="editable-inline" contenteditable="true" oninput="updateCharacter('${char.id}','following',this.innerText)">${escapeHtml(char.following || '30')}</strong> 正在关注</span>
+              <span><strong class="editable-inline" contenteditable="true" oninput="updateCharacter('${char.id}','followers',this.innerText)">${escapeHtml(char.followers || '7,769')}</strong> 关注者</span>
+            </div>
+          </div>
+        </div>
+      `;
+      workspace.appendChild(wrap);
+    }
+
+    function render() {
+      const workspace = document.getElementById('workspace');
+      workspace.innerHTML = '';
+      workspace.classList.toggle('merged-mode', state.layoutMode === 'merge');
+
+      if (state.layoutMode === 'profile') {
+        renderProfileCard(workspace);
+        requestAnimationFrame(syncZoomAfterRender);
+        return;
+      }
+
+      if (state.layoutMode === 'merge') {
+        const shell = document.createElement('div');
+        shell.className = 'merged-shell' + (state.darkMode ? ' dark' : '');
+        shell.id = 'mergedShellCapture';
+        shell.style.width = state.width + 'px';
+
+        let cardsHtml = '';
+        state.tweets.forEach((t, idx) => {
+          const isRoot = isPostRoot(idx);
+          const isFocal = state.focalIndex === idx;
+          const prevIsFocal = idx > 0 && state.focalIndex === idx - 1;
+          const hasPrevConnected = idx > 0 && !isRoot && !prevIsFocal;
+          const nextIsReply = idx < state.tweets.length - 1 && !isPostRoot(idx + 1);
+          const hasNextConnected = !isFocal && nextIsReply;
+          cardsHtml += buildSingleTweetCard(t, idx, hasPrevConnected, hasNextConnected);
+        });
+
+        if (state.endCap) {
+          cardsHtml += `<div style="height:14px;background:${state.darkMode ? '#000000' : '#ffffff'};"></div>`;
+        }
+        shell.innerHTML = cardsHtml;
+        workspace.appendChild(shell);
+      } else {
+        state.tweets.forEach((t, idx) => {
+          const isRoot = isPostRoot(idx);
+          const isFocal = state.focalIndex === idx;
+          const prevIsFocal = idx > 0 && state.focalIndex === idx - 1;
+          const hasPrevConnected = idx > 0 && !isRoot && !prevIsFocal;
+          const nextIsReply = idx < state.tweets.length - 1 && !isPostRoot(idx + 1);
+          const hasNextConnected = !isFocal && nextIsReply;
+          const wrap = document.createElement('div');
+          wrap.className = 'card-wrapper';
+          wrap.innerHTML = `
+            <div class="card-controls" style="width:${state.width}px;">
+              <div class="card-controls-left">
+                <strong style="color:#0f1419;">#${idx + 1}</strong>
+                <button type="button" class="mini-btn" onclick="triggerTweetImage(${idx})">🖼 图</button>
+                <button type="button" class="mini-btn" onclick="openQuoteModal(${idx})">🔁 引用</button>
+                <button type="button" class="mini-btn" onclick="openStatsModal(${idx})">📊 数据</button>
+              </div>
+              <div class="card-controls-right">
+                <button type="button" class="mini-btn blue" onclick="exportSingleCard(${idx})">导出此张</button>
+                <button type="button" class="mini-btn" onclick="moveTweet(${idx}, -1)">↑</button>
+                <button type="button" class="mini-btn" onclick="moveTweet(${idx}, 1)">↓</button>
+                <button type="button" class="mini-btn" style="color:#f4212e;" onclick="deleteTweet(${idx})">删</button>
+              </div>
+            </div>
+            <div class="single-card-shell${state.darkMode ? ' dark' : ''}" id="singleCard_${idx}" style="width:${state.width}px;">
+              ${buildSingleTweetCard(t, idx, hasPrevConnected, hasNextConnected)}
+            </div>
+          `;
+          workspace.appendChild(wrap);
+        });
+      }
+
+      const addBar = document.createElement('div');
+      addBar.className = 'bottom-add-bar';
+      addBar.innerHTML = `
+        <button type="button" class="btn btn-green" onclick="addPost(true)">+ 添加一条新主帖</button>
+        <button type="button" class="btn btn-blue" onclick="addPost(false)">+ 添加一条新回复</button>
+      `;
+      workspace.appendChild(addBar);
+      requestAnimationFrame(syncZoomAfterRender);
+    }
+
+    /* ================== 高清 PNG 导出（100% 精确烘焙缩放与拖拽后的画面） ================== */
+    function loadHtml2Canvas() {
+      return new Promise((resolve, reject) => {
+        if (window.html2canvas) return resolve(window.html2canvas);
+        const s = document.createElement('script');
+        s.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
+        s.onload = () => resolve(window.html2canvas);
+        s.onerror = () => reject(new Error('html2canvas 加载失败，请使用「截屏模式」直接系统截屏'));
+        document.head.appendChild(s);
+      });
+    }
+
+    function bakeCroppedImagesForExport(rootEl) {
+      const restores = [];
+      const cells = rootEl.querySelectorAll('.media-cell');
+      cells.forEach(cell => {
+        const tweetIdx = Number(cell.dataset.tweetIdx);
+        const imgIdx = Number(cell.dataset.imgIdx);
+        const t = state.tweets[tweetIdx];
+        const item = t && t.images && t.images[imgIdx];
+        const img = cell.querySelector('img');
+        if (!item || !img || !img.naturalWidth || !img.naturalHeight) return;
+        const cw = cell.clientWidth;
+        const ch = cell.clientHeight;
+        if (!cw || !ch) return;
+
+        const dpr = 2;
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(cw * dpr);
+        canvas.height = Math.round(ch * dpr);
+        const ctx = canvas.getContext('2d');
+
+        const { drawW, drawH, x, y } = computeCroppedImageLayout(
+          cw, ch, img.naturalWidth, img.naturalHeight, item.zoom, item.panX, item.panY
+        );
+        ctx.drawImage(img, x * dpr, y * dpr, drawW * dpr, drawH * dpr);
+
+        const origSrc = img.src;
+        const origStyle = img.getAttribute('style') || '';
+        img.src = canvas.toDataURL('image/png');
+        img.style.width = '100%';
+        img.style.height = '100%';
+        img.style.transform = 'none';
+        restores.push(() => {
+          img.src = origSrc;
+          img.setAttribute('style', origStyle);
+        });
+      });
+      return () => restores.forEach(fn => fn());
+    }
+
+    async function captureElementToDataUrl(el) {
+      const h2c = await loadHtml2Canvas();
+      const workspace = document.getElementById('workspace');
+      const prevTransform = workspace ? workspace.style.transform : '';
+      if (workspace) workspace.style.transform = 'none';
+      document.body.classList.add('screenshot-mode');
+      refreshAllCroppedBoxes();
+      const restoreImages = bakeCroppedImagesForExport(el);
+
+      try {
+        const canvas = await h2c(el, {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: state.darkMode ? '#000000' : '#ffffff',
+          logging: false
+        });
+        return canvas.toDataURL('image/png');
+      } finally {
+        restoreImages();
+        document.body.classList.remove('screenshot-mode');
+        if (workspace) workspace.style.transform = prevTransform;
+        requestAnimationFrame(syncZoomAfterRender);
+      }
+    }
+
+    function openExportPreviewModal(title, dataUrls) {
+      document.getElementById('exportModalTitle').textContent = title;
+      const box = document.getElementById('exportImagesContainer');
+      box.innerHTML = dataUrls.map((url, i) => `
+        <div style="margin-bottom:12px;">
+          <img src="${url}" class="export-preview-img" />
+          <a href="${url}" download="twitter_${Date.now()}_${i + 1}.png" class="btn btn-blue" style="width:100%;justify-content:center;text-decoration:none;margin-top:4px;">⬇ 点击下载第 ${i + 1} 张 PNG</a>
+        </div>
+      `).join('');
+      document.getElementById('exportModal').classList.add('open');
+    }
+
+    function closeExportModal() {
+      document.getElementById('exportModal').classList.remove('open');
+    }
+
+    async function exportSingleCard(idx) {
+      const el = document.getElementById('singleCard_' + idx);
+      if (!el) return;
+      showToast('正在生成高清图片……');
+      try {
+        const url = await captureElementToDataUrl(el);
+        openExportPreviewModal(`第 ${idx + 1} 条推文已生成`, [url]);
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    async function handleMainExport() {
+      showToast('正在渲染高清长图，请稍候……');
+      try {
+        if (state.layoutMode === 'profile') {
+          const el = document.getElementById('profileCardCapture');
+          const url = await captureElementToDataUrl(el);
+          openExportPreviewModal('角色主页已生成', [url]);
+        } else if (state.layoutMode === 'merge') {
+          const el = document.getElementById('mergedShellCapture');
+          const url = await captureElementToDataUrl(el);
+          openExportPreviewModal('合并长图已生成', [url]);
+        } else {
+          const urls = [];
+          for (let i = 0; i < state.tweets.length; i++) {
+            const el = document.getElementById('singleCard_' + i);
+            if (el) urls.push(await captureElementToDataUrl(el));
+          }
+          openExportPreviewModal(`全部 ${urls.length} 张单图已生成`, urls);
+        }
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    /* ================== JSON 备份导入导出 ================== */
+    function exportJSON() {
+      const payload = { version: 2, current: state, shelf: loadShelf() };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `twitter_story_backup_${Date.now()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('已导出 JSON 备份文件');
+    }
+
+    function importJSON(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (parsed.shelf && Array.isArray(parsed.shelf)) saveShelf(parsed.shelf);
+          if (parsed.current) state = { ...DEFAULT_DATA, ...parsed.current };
+          else if (parsed.tweets) state = { ...DEFAULT_DATA, ...parsed };
+          unlockedMediaIdx = null;
+          state.tweets = (state.tweets || []).map(normalizeTweetMedia);
+          saveState(); closeStoryModal(); syncControls(); render();
+          showToast('备份导入成功！');
+        } catch (err) {
+          alert('JSON 文件格式有误，导入失败');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    /* ================== 初始化启动 ================== */
+    syncControls();
+    render();
+  </script>
+</body>
+</html>
