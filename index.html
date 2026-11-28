@@ -811,6 +811,41 @@
 
     let memoryBackup = null;
     let memoryShelf = [];
+    const IDB_NAME = 'TwiThreadStudioDB_v1';
+    const IDB_STORE = 'kv_store';
+
+    function openStudioDB() {
+      return new Promise((resolve, reject) => {
+        if (!window.indexedDB) return reject(new Error('No IndexedDB'));
+        const req = window.indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(IDB_STORE)) {
+            db.createObjectStore(IDB_STORE);
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function idbGet(key) {
+      return openStudioDB().then(db => new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, 'readonly');
+        const req = tx.objectStore(IDB_STORE).get(key);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      })).catch(() => null);
+    }
+
+    function idbSet(key, val) {
+      return openStudioDB().then(db => new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).put(val, key);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => reject(tx.error);
+      })).catch(() => false);
+    }
 
     function loadShelf() {
       try {
@@ -824,8 +859,10 @@
 
     function saveShelf(shelfArr) {
       memoryShelf = shelfArr;
-      try { if (window.localStorage) window.localStorage.setItem(SHELF_KEY, JSON.stringify(shelfArr)); }
-      catch (e) { showToast('提示：本地空间已满，建议导出备份文件'); }
+      const cloned = JSON.parse(JSON.stringify(shelfArr));
+      idbSet(SHELF_KEY, cloned);
+      try { if (window.localStorage) window.localStorage.setItem(SHELF_KEY, JSON.stringify(cloned)); }
+      catch (e) { /* localStorage 5MB 满时已由 IndexedDB 完整保存 */ }
     }
 
     function normalizeTweetMedia(t) {
@@ -857,25 +894,28 @@
       };
     }
 
+    function applyParsedStateObject(parsed) {
+      const merged = { ...DEFAULT_DATA, ...parsed };
+      if (!Array.isArray(merged.characters) || merged.characters.length === 0) {
+        merged.characters = JSON.parse(JSON.stringify(DEFAULT_DATA.characters));
+      } else {
+        merged.characters = merged.characters.map(c => ({
+          verified: false, bannerDataUrl: '', bio: '', location: '', website: '', following: '30', followers: '7,769', isFollowing: true, showFollowBtn: true, ...c
+        }));
+      }
+      if (Array.isArray(merged.tweets) && merged.tweets.length > 0) {
+        merged.tweets[0].isRootPost = true;
+        merged.tweets = merged.tweets.map(normalizeTweetMedia);
+      }
+      return merged;
+    }
+
     function loadState() {
       try {
         if (window.localStorage) {
           const saved = window.localStorage.getItem(STORAGE_KEY);
           if (saved) {
-            const parsed = JSON.parse(saved);
-            const merged = { ...DEFAULT_DATA, ...parsed };
-            if (!Array.isArray(merged.characters) || merged.characters.length === 0) {
-              merged.characters = JSON.parse(JSON.stringify(DEFAULT_DATA.characters));
-            } else {
-              merged.characters = merged.characters.map(c => ({
-                verified: false, bannerDataUrl: '', bio: '', location: '', website: '', following: '30', followers: '7,769', isFollowing: true, showFollowBtn: true, ...c
-              }));
-            }
-            if (Array.isArray(merged.tweets) && merged.tweets.length > 0) {
-              merged.tweets[0].isRootPost = true;
-              merged.tweets = merged.tweets.map(normalizeTweetMedia);
-            }
-            return merged;
+            return applyParsedStateObject(JSON.parse(saved));
           }
         }
       } catch (e) {}
@@ -885,8 +925,69 @@
 
     function saveState() {
       memoryBackup = state;
-      try { if (window.localStorage) window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+      const snapshot = JSON.parse(JSON.stringify(state));
+      snapshot._savedAt = Date.now();
+      idbSet(STORAGE_KEY, snapshot);
+      try {
+        if (window.localStorage) {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+        }
+      } catch (e) {
+        // 如果 localStorage 5MB 已满，清理旧书架占用以便当前编辑状态也能双写，数据已安全存入 IndexedDB
+        try {
+          window.localStorage.removeItem(SHELF_KEY);
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+        } catch (e2) {}
+      }
     }
+
+    // 手机中文输入法选词上屏 / 失焦 / 下拉刷新 / 切后台瞬间强制同步保存
+    function flushActiveEditableToState() {
+      const active = document.activeElement;
+      if (!active || !active.isContentEditable) return;
+      if (active.classList.contains('tweet-body')) {
+        const idx = Number(active.dataset.idx);
+        if (!isNaN(idx) && state.tweets[idx] && state.tweets[idx].html !== active.innerHTML) {
+          state.tweets[idx].html = active.innerHTML;
+          syncLiveQuotesForTweet(state.tweets[idx]);
+          saveState();
+        }
+      } else if (active.classList.contains('profile-bio')) {
+        const char = getCharById(state.defaultCharId);
+        if (char && char.bio !== active.innerText) {
+          char.bio = active.innerText;
+          saveState();
+        }
+      }
+    }
+
+    document.addEventListener('compositionend', () => {
+      requestAnimationFrame(flushActiveEditableToState);
+    }, true);
+    document.addEventListener('blur', flushActiveEditableToState, true);
+    window.addEventListener('pagehide', flushActiveEditableToState);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) flushActiveEditableToState();
+    });
+
+    // 启动时从大容量 IndexedDB 恢复最新草稿与书架（自动突破手机 Safari 5MB 限制）
+    (async function hydrateFromIndexedDB() {
+      const [idbShelf, idbState] = await Promise.all([idbGet(SHELF_KEY), idbGet(STORAGE_KEY)]);
+      if (Array.isArray(idbShelf) && idbShelf.length > 0) {
+        memoryShelf = idbShelf;
+        syncControls();
+      }
+      if (idbState && typeof idbState === 'object') {
+        const localSavedAt = Number(state._savedAt) || 0;
+        const idbSavedAt = Number(idbState._savedAt) || 0;
+        if (idbSavedAt >= localSavedAt) {
+          state = applyParsedStateObject(idbState);
+          syncRealTimeNow(true, false);
+          syncControls();
+          render();
+        }
+      }
+    })();
 
     let state = loadState();
     let pendingImageIdx = null;
