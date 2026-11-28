@@ -179,17 +179,15 @@
     .profile-card { position: relative; background: #ffffff; color: #0f1419; box-shadow: 0 2px 14px rgba(0,0,0,0.07); overflow: hidden; flex-shrink: 0; display: flex; flex-direction: column; }
     .profile-card.dark { background: #000000; color: #e7e9ea; }
 
-    .profile-banner { width: 100%; height: 210px; background: #cfd9de; position: relative; overflow: hidden; cursor: pointer; }
+    .profile-banner { width: 100%; aspect-ratio: 3 / 1; height: auto; background: #cfd9de; position: relative; overflow: hidden; cursor: pointer; }
     .profile-card.dark .profile-banner { background: #202327; }
     .profile-banner img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .banner-hint { position: absolute; right: 12px; bottom: 10px; background: rgba(15,20,25,0.62); color: #fff; font-size: 11.5px; padding: 4px 10px; border-radius: 999px; pointer-events: none; opacity: 0; transition: opacity 0.15s; }
     .profile-banner:hover .banner-hint { opacity: 1; }
 
-    .profile-body { padding: 0 24px 20px 24px; position: relative; z-index: 3; }
-    .profile-avatar-row { display: flex; justify-content: space-between; align-items: flex-end; margin-top: -48px; margin-bottom: 12px; }
-    .profile-avatar-wrap { width: 96px; height: 96px; border-radius: 50%; border: 4px solid #ffffff; background: #cfd9de; overflow: hidden; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
-    .profile-card.dark .profile-avatar-wrap { border-color: #000000; }
-    .profile-avatar-wrap img { width: 100%; height: 100%; object-fit: cover; }
+    .profile-body { padding: 0 18px 18px 18px; position: relative; z-index: 3; }
+    .profile-avatar-row { display: flex; justify-content: space-between; align-items: flex-end; margin-top: -42px; margin-bottom: 10px; }
+    .profile-avatar-wrap { width: 84px; height: 84px; border-radius: 50%; border: 4px solid #ffffff; background: #cfd9de; overflow: hidden; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
 
     .follow-pill { border-radius: 999px; padding: 7px 18px; font-size: 14px; font-weight: 700; cursor: pointer; border: 1px solid #cfd9de; background: #ffffff; color: #0f1419; transition: all 0.15s; margin-bottom: 4px; }
     .profile-card.dark .follow-pill { background: #000000; color: #e7e9ea; border-color: #536471; }
@@ -327,10 +325,13 @@
     .quote-card-media { margin-top: 10px; width: 100%; }
     .quote-card-media.is-single img { display: block; width: 100%; height: auto; }
     .quote-card-media-grid { display: grid; gap: 2px; width: 100%; }
+    .quote-card-media-grid.count-1 { grid-template-columns: 1fr; }
     .quote-card-media-grid.count-2 { grid-template-columns: 1fr 1fr; }
     .quote-card-media-grid.count-3 { grid-template-columns: 1fr 1fr 1fr; }
     .quote-card-media-grid.count-4 { grid-template-columns: 1fr 1fr; }
-    .quote-card-media-grid img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+    .quote-media-cell { position: relative; overflow: hidden; width: 100%; background: #e8ecf0; }
+    .tweet-card.dark .quote-media-cell { background: #202327; }
+    .quote-media-cell img { position: absolute; top: 0; left: 0; max-width: none; max-height: none; transform-origin: 0 0; pointer-events: none; user-select: none; -webkit-user-drag: none; }
     .quote-remove-btn { position: absolute; top: 8px; right: 8px; z-index: 5; background: rgba(15, 20, 25, 0.72); color: #fff; border: none; border-radius: 999px; padding: 2px 8px; font-size: 11px; cursor: pointer; }
     .quote-remove-btn:hover { background: #f4212e; }
 
@@ -961,10 +962,28 @@
       img.style.transform = `translate(${x}px, ${y}px)`;
     }
 
-    function refreshAllCroppedBoxes() {
-      document.querySelectorAll('.media-cell').forEach(layoutMediaCell);
+    function layoutQuoteMediaCell(cell) {
+      if (!cell) return;
+      const img = cell.querySelector('img');
+      if (!img || !img.naturalWidth || !img.naturalHeight) return;
+      const cw = cell.clientWidth;
+      const ch = cell.clientHeight;
+      if (!cw || !ch) return;
+      const zoom = Number(cell.dataset.zoom) || 1;
+      const panX = Number(cell.dataset.panX) || 0;
+      const panY = Number(cell.dataset.panY) || 0;
+      const { drawW, drawH, x, y } = computeCroppedImageLayout(
+        cw, ch, img.naturalWidth, img.naturalHeight, zoom, panX, panY
+      );
+      img.style.width = drawW + 'px';
+      img.style.height = drawH + 'px';
+      img.style.transform = `translate(${x}px, ${y}px)`;
     }
 
+    function refreshAllCroppedBoxes() {
+      document.querySelectorAll('.media-cell').forEach(layoutMediaCell);
+      document.querySelectorAll('.quote-media-cell').forEach(layoutQuoteMediaCell);
+    }
     function toggleMediaUnlock(tweetIdx, imgIdx = 0) {
       if (isUnlockedCell(tweetIdx, imgIdx)) {
         lockMediaPosition(true);
@@ -1244,10 +1263,7 @@
       } else if (target.classList.contains('profile-bio')) {
         const char = getCharById(state.defaultCharId);
         if (char) { char.bio = target.innerText; saveState(); requestAnimationFrame(syncZoomAfterRender); }
-      } else if (target.classList.contains('quote-card-body')) {
-        const idx = Number(target.dataset.idx);
-        if (!isNaN(idx) && state.tweets[idx] && state.tweets[idx].quote) { state.tweets[idx].quote.text = target.innerText; saveState(); requestAnimationFrame(syncZoomAfterRender); }
-      }
+      }  
       showToast('已自动清除外部格式，统一为系统字号与行距');
     });
 
@@ -1272,142 +1288,20 @@
     }
 
     /* ================== 🔁 引用 / 转推卡片 ================== */
-    let pendingQuoteAppend = false;
-    let draftQuoteImages = [];
-
     function htmlToPlainText(html) {
-      const div = document.createElement('div');
-      div.innerHTML = String(html || '').replace(/<br\s*\/?>/gi, '\n');
-      return (div.innerText || div.textContent || '').trim();
+      const box = document.createElement('div');
+      box.style.cssText = 'position:fixed;left:-9999px;top:-9999px;white-space:pre-wrap;';
+      box.innerHTML = String(html || '');
+      document.body.appendChild(box);
+      const txt = (box.innerText || '').replace(/\u00a0/g, ' ').replace(/\n+$/, '');
+      document.body.removeChild(box);
+      return txt;
     }
-
     function getQuoteImagesList(q) {
       if (!q) return [];
       if (Array.isArray(q.images) && q.images.length > 0) return q.images.filter(Boolean);
       if (q.imageDataUrl) return [q.imageDataUrl];
       return [];
-    }
-
-    function renderQuoteModalImagesPreview() {
-      const box = document.getElementById('qModalImagesPreview');
-      const appendBtn = document.getElementById('qAppendImgBtn');
-      if (!box) return;
-      if (appendBtn) appendBtn.style.display = (draftQuoteImages.length > 0 && draftQuoteImages.length < 4) ? '' : 'none';
-      if (draftQuoteImages.length === 0) {
-        box.innerHTML = `<span style="font-size:12px;color:#8899a6;">暂无引用配图（可点下方按钮上传 1~4 张）</span>`;
-        return;
-      }
-      box.innerHTML = draftQuoteImages.map((src, i) => `
-        <div style="position:relative;width:64px;height:64px;border-radius:8px;overflow:hidden;border:1px solid #cfd9de;">
-          <img src="${src}" style="width:100%;height:100%;object-fit:cover;" />
-          <button type="button" onclick="removeDraftQuoteImage(${i})" style="position:absolute;top:2px;right:2px;background:rgba(0,0,0,0.72);color:#fff;border:none;border-radius:50%;width:18px;height:18px;font-size:11px;cursor:pointer;line-height:1;">✕</button>
-        </div>
-      `).join('');
-    }
-
-    function removeDraftQuoteImage(i) {
-      draftQuoteImages.splice(i, 1);
-      renderQuoteModalImagesPreview();
-    }
-
-    function openQuoteModal(idx) {
-      editingQuoteIdx = idx;
-      const t = state.tweets[idx];
-      const q = t.quote || {};
-      draftQuoteImages = [...getQuoteImagesList(q)];
-      draftQuoteSourceTweetId = q.sourceTweetId || '';
-
-      // 填充「引用已有帖子」下拉列表（排除当前正在编辑的这一条本身）
-      const srcSel = document.getElementById('qSourceTweetSelect');
-      if (srcSel) {
-        const candidates = state.tweets
-          .map((item, i) => ({ item, i }))
-          .filter(({ i }) => i !== idx);
-        srcSel.innerHTML = `<option value="">-- 选择要引用的已有帖子（自动提取文案与图片） --</option>` +
-          candidates.map(({ item, i }) => {
-            const c = getCharById(item.charId);
-            const preview = htmlToPlainText(item.html).slice(0, 18) || ((item.images && item.images.length) ? `[${item.images.length}张图片]` : '空白帖');
-            return `<option value="${i}">第 ${i + 1} 条 · ${escapeHtml(c.name)}：${escapeHtml(preview)}</option>`;
-          }).join('');
-        srcSel.value = '';
-      }
-
-      const sel = document.getElementById('qCharSelect');
-      sel.innerHTML = `<option value="">-- 或从角色库选人 --</option>` + state.characters.map(c =>
-        `<option value="${c.id}">${escapeHtml(c.name)} (@${escapeHtml(c.handle)})</option>`
-      ).join('');
-      sel.value = q.charId || '';
-      document.getElementById('quoteModalTitle').textContent = `第 ${idx + 1} 条 · 引用 / 转推卡片`;
-      document.getElementById('qName').value = q.name || '';
-      document.getElementById('qHandle').value = q.handle || '';
-      document.getElementById('qTime').value = q.time || '2小时';
-      document.getElementById('qVerified').checked = !!q.verified;
-      document.getElementById('qText').value = q.text || '';
-      renderQuoteModalImagesPreview();
-      document.getElementById('quoteModal').classList.add('open');
-    }
-
-    let draftQuoteSourceTweetId = '';
-
-    function onQuoteSourceTweetChange(sourceIdxStr) {
-      if (sourceIdxStr === '') {
-        draftQuoteSourceTweetId = '';
-        return;
-      }
-      const srcIdx = Number(sourceIdxStr);
-      const srcTweet = state.tweets[srcIdx];
-      if (!srcTweet) return;
-      draftQuoteSourceTweetId = srcTweet.id || '';
-      const c = getCharById(srcTweet.charId);
-      document.getElementById('qCharSelect').value = c.id;
-      document.getElementById('qName').value = c.name;
-      document.getElementById('qHandle').value = c.handle;
-      document.getElementById('qTime').value = srcTweet.time || '2小时';
-      document.getElementById('qVerified').checked = !!c.verified;
-      document.getElementById('qText').value = htmlToPlainText(srcTweet.html);
-      draftQuoteImages = (srcTweet.images || []).map(im => im.url).filter(Boolean);
-      renderQuoteModalImagesPreview();
-      showToast(`已关联第 ${srcIdx + 1} 条原帖（原帖更新时引用卡将自动同步）`);
-    }
-
-    function onQuoteCharPresetChange(charId) {
-      if (!charId) return;
-      const c = getCharById(charId);
-      if (!c) return;
-      document.getElementById('qName').value = c.name;
-      document.getElementById('qHandle').value = c.handle;
-      document.getElementById('qVerified').checked = !!c.verified;
-    }
-
-    function closeQuoteModal() {
-      document.getElementById('quoteModal').classList.remove('open');
-      editingQuoteIdx = null;
-      draftQuoteImages = [];
-      draftQuoteSourceTweetId = '';
-    }
-
-    function saveQuoteModal() {
-      if (editingQuoteIdx === null) return;
-      const t = state.tweets[editingQuoteIdx];
-      const prev = t.quote || {};
-      const charId = document.getElementById('qCharSelect').value;
-      const presetChar = charId ? getCharById(charId) : null;
-      const nameVal = document.getElementById('qName').value.trim() || (presetChar ? presetChar.name : '用户B');
-      const handleVal = document.getElementById('qHandle').value.trim().replace(/^@/, '') || (presetChar ? presetChar.handle : 'user_b');
-      const linkedId = draftQuoteSourceTweetId || prev.sourceTweetId || '';
-      t.quote = {
-        sourceTweetId: linkedId,
-        charId: charId || '',
-        avatarDataUrl: presetChar && presetChar.avatarDataUrl ? presetChar.avatarDataUrl : (prev.avatarDataUrl || ''),
-        name: nameVal,
-        handle: handleVal,
-        time: document.getElementById('qTime').value.trim() || '2小时',
-        verified: document.getElementById('qVerified').checked,
-        text: document.getElementById('qText').value,
-        images: draftQuoteImages.slice(0, 4),
-        imageDataUrl: ''
-      };
-      saveState(); closeQuoteModal(); render(); showToast('引用卡片已更新');
     }
 
     function createQuotePostFrom(sourceIdx) {
@@ -1451,50 +1345,14 @@
       syncRealTimeNow(true, false);
       syncControls();
       render();
-      showToast(`已生成引用新主帖（原第 ${sourceIdx + 1} 条更新时引用卡会自动同步）`);
-    }
-
-    function clearQuoteFromModal() {
-      if (editingQuoteIdx === null) return;
-      state.tweets[editingQuoteIdx].quote = null;
-      saveState(); closeQuoteModal(); render(); showToast('已移除引用卡片');
+      showToast(`已生成引用新主帖（修改第 ${sourceIdx + 1} 条原帖时将自动实时同步）`);
     }
 
     function removeQuoteCard(idx) {
-      state.tweets[idx].quote = null; saveState(); render(); showToast('已移除引用卡片');
-    }
-
-    function triggerQuoteImageUpload(append = false) {
-      pendingQuoteAppend = !!append;
-      const inp = document.getElementById('quoteImageInput');
-      inp.value = '';
-      inp.click();
-    }
-
-    function handleQuoteImageSelected(e) {
-      const files = Array.from(e.target.files || []);
-      if (files.length === 0 || editingQuoteIdx === null) return;
-      const base = pendingQuoteAppend ? draftQuoteImages : [];
-      const remain = Math.max(0, 4 - base.length);
-      if (remain === 0) { showToast('引用卡片最多支持 4 张图片'); return; }
-      Promise.all(files.slice(0, remain).map(file => new Promise(resolve => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.readAsDataURL(file);
-      }))).then(urls => {
-        draftQuoteImages = base.concat(urls);
-        draftQuoteSourceTweetId = ''; // 手动单独换了引用图后，解除原帖图片覆盖
-        renderQuoteModalImagesPreview();
-        showToast(`已添加 ${urls.length} 张引用配图`);
-      });
-    }
-
-    function updateQuoteTextInline(idx, text) {
-      if (state.tweets[idx] && state.tweets[idx].quote) {
-        state.tweets[idx].quote.text = text;
-        state.tweets[idx].quote.sourceTweetId = ''; // 直接在引用框里手动改字时保留手动版本
-        saveState(); requestAnimationFrame(syncZoomAfterRender);
-      }
+      state.tweets[idx].quote = null;
+      saveState();
+      render();
+      showToast('已移除引用卡片');
     }
 
     /* ================== 📚 故事书架 ================== */
@@ -2366,7 +2224,6 @@
     function buildQuoteCardHTML(t, idx) {
       if (!t.quote) return '';
       const q = t.quote;
-      // 如果绑定了原帖且原帖仍存在，实时同步原帖的最新角色、头像、时间、文案和 1~4 张配图
       const liveSrc = q.sourceTweetId ? state.tweets.find(item => item.id === q.sourceTweetId) : null;
       const liveChar = liveSrc ? getCharById(liveSrc.charId) : (q.charId ? getCharById(q.charId) : null);
 
@@ -2376,16 +2233,34 @@
       const displayTime = liveSrc ? (liveSrc.time || '2小时') : (q.time || '2小时');
       const displayText = liveSrc ? htmlToPlainText(liveSrc.html) : (q.text || '');
       const avatarUrl = (liveChar && liveChar.avatarDataUrl) ? liveChar.avatarDataUrl : (q.avatarDataUrl || '');
-      const qImgs = liveSrc
-        ? (liveSrc.images || []).map(im => im.url).filter(Boolean).slice(0, 4)
-        : getQuoteImagesList(q).slice(0, 4);
-      const hasMedia = qImgs.length > 0;
+
+      const rawImgs = liveSrc
+        ? (liveSrc.images || []).slice(0, 4)
+        : getQuoteImagesList(q).slice(0, 4).map(u => ({ url: u, zoom: 1, panX: 0, panY: 0 }));
+      const count = rawImgs.length;
+      const hasMedia = count > 0;
+      const srcRatio = liveSrc
+        ? (liveSrc.imageAspect || (count > 1 ? '4:3' : 'original'))
+        : (count > 1 ? '4:3' : 'original');
 
       let mediaHtml = '';
-      if (qImgs.length === 1) {
-        mediaHtml = `<div class="quote-card-media is-single"><img src="${qImgs[0]}" onload="requestAnimationFrame(syncZoomAfterRender)" /></div>`;
-      } else if (qImgs.length > 1) {
-        mediaHtml = `<div class="quote-card-media"><div class="quote-card-media-grid count-${qImgs.length}">${qImgs.map(u => `<img src="${u}" onload="requestAnimationFrame(syncZoomAfterRender)" />`).join('')}</div></div>`;
+      if (count === 1 && srcRatio === 'original') {
+        mediaHtml = `<div class="quote-card-media is-single"><img src="${rawImgs[0].url}" onload="requestAnimationFrame(syncZoomAfterRender)" /></div>`;
+      } else if (count > 0) {
+        const effectiveRatio = srcRatio === 'original' ? '4:3' : srcRatio;
+        const cssAspect = effectiveRatio.replace(':', '/');
+        const cells = rawImgs.map((im, imgIdx) => `
+          <div class="quote-media-cell"
+               data-quote-tweet-idx="${idx}"
+               data-img-idx="${imgIdx}"
+               data-zoom="${Number(im.zoom) || 1}"
+               data-pan-x="${Number(im.panX) || 0}"
+               data-pan-y="${Number(im.panY) || 0}"
+               style="aspect-ratio:${cssAspect};">
+            <img src="${im.url}" onload="layoutQuoteMediaCell(this.parentElement); requestAnimationFrame(syncZoomAfterRender)" />
+          </div>
+        `).join('');
+        mediaHtml = `<div class="quote-card-media"><div class="quote-card-media-grid count-${count}">${cells}</div></div>`;
       }
 
       return `
@@ -2397,13 +2272,12 @@
               <span class="quote-card-name">${escapeHtml(displayName)}${displayVerified ? getVerifiedBadgeSVG(15) : ''}</span>
               <span class="quote-card-meta">@${escapeHtml(displayHandle.replace(/^@/, ''))} · ${escapeHtml(displayTime)}</span>
             </div>
-            <div class="quote-card-body" contenteditable="true" data-idx="${idx}" oninput="updateQuoteTextInline(${idx}, this.innerText)">${escapeHtml(displayText)}</div>
+            <div class="quote-card-body" data-idx="${idx}">${escapeHtml(displayText)}</div>
           </div>
           ${mediaHtml}
         </div>
       `;
     }
-
     function buildMediaHTML(t, idx) {
       const imgs = t.images || [];
       if (imgs.length === 0) return '';
@@ -2524,6 +2398,7 @@
       if (!state.tweets[idx]) return;
       state.tweets[idx].time = val.trim();
       state.tweets[idx].customTime = val.trim() !== '';
+      syncLiveQuotesForTweet(state.tweets[idx]);
       saveState();
     }
 
@@ -2566,8 +2441,7 @@
           <button type="button" class="mini-btn ${isFocal ? 'active-pill' : ''}" onclick="toggleFocalOnCard(${idx})">${isFocal ? '取消详情' : '点开详情'}</button>
           ${idx > 0 ? `<button type="button" class="mini-btn" onclick="togglePostType(${idx})">${isRoot ? '转回复' : '转主帖'}</button>` : ''}
           <button type="button" class="mini-btn" onclick="triggerTweetImage(${idx})">🖼 图</button>
-          <button type="button" class="mini-btn" onclick="openQuoteModal(${idx})">🔁 编辑引用</button>
-          <button type="button" class="mini-btn blue" onclick="createQuotePostFrom(${idx})">💬 引用此条</button>
+         <button type="button" class="mini-btn blue" onclick="createQuotePostFrom(${idx})">🔁 引用此条</button>
           <button type="button" class="mini-btn" onclick="openStatsModal(${idx})">📊 数据</button>
           <button type="button" class="mini-btn" onclick="addPost(false, ${idx + 1})">+回复</button>
           <button type="button" class="mini-btn" onclick="moveTweet(${idx}, -1)">↑</button>
@@ -2638,9 +2512,26 @@
         </div>
       `;
     }
+    function syncLiveQuotesForTweet(sourceTweet) {
+      if (!sourceTweet || !sourceTweet.id) return;
+      const newPlainText = htmlToPlainText(sourceTweet.html);
+      const newTime = sourceTweet.time || '';
+      state.tweets.forEach((otherTweet, otherIdx) => {
+        if (otherTweet.quote && otherTweet.quote.sourceTweetId === sourceTweet.id) {
+          otherTweet.quote.text = newPlainText;
+          otherTweet.quote.time = newTime;
+          const bodyEl = document.querySelector(`.quote-card-body[data-idx="${otherIdx}"]`);
+          if (bodyEl && document.activeElement !== bodyEl) {
+            bodyEl.innerText = newPlainText;
+          }
+        }
+      });
+    }
+
     function updateTweetHtml(idx, html) {
       if (!state.tweets[idx]) return;
       state.tweets[idx].html = html;
+      syncLiveQuotesForTweet(state.tweets[idx]);
       saveState();
       requestAnimationFrame(syncZoomAfterRender);
     }
@@ -2776,7 +2667,7 @@
               <div class="card-controls-left">
                 <strong style="color:#0f1419;">#${idx + 1}</strong>
                 <button type="button" class="mini-btn" onclick="triggerTweetImage(${idx})">🖼 图</button>
-                <button type="button" class="mini-btn" onclick="openQuoteModal(${idx})">🔁 引用</button>
+                <button type="button" class="mini-btn" onclick="createQuotePostFrom(${idx})">🔁 引用此条</button>
                 <button type="button" class="mini-btn" onclick="openStatsModal(${idx})">📊 数据</button>
               </div>
               <div class="card-controls-right">
@@ -2818,14 +2709,26 @@
 
     function bakeCroppedImagesForExport(rootEl) {
       const restores = [];
-      const cells = rootEl.querySelectorAll('.media-cell');
+      const cells = rootEl.querySelectorAll('.media-cell, .quote-media-cell');
       cells.forEach(cell => {
-        const tweetIdx = Number(cell.dataset.tweetIdx);
-        const imgIdx = Number(cell.dataset.imgIdx);
-        const t = state.tweets[tweetIdx];
-        const item = t && t.images && t.images[imgIdx];
+        const isQuoteCell = cell.classList.contains('quote-media-cell');
+        let zoom = 1, panX = 0, panY = 0;
+        if (isQuoteCell) {
+          zoom = Number(cell.dataset.zoom) || 1;
+          panX = Number(cell.dataset.panX) || 0;
+          panY = Number(cell.dataset.panY) || 0;
+        } else {
+          const tweetIdx = Number(cell.dataset.tweetIdx);
+          const imgIdx = Number(cell.dataset.imgIdx);
+          const t = state.tweets[tweetIdx];
+          const item = t && t.images && t.images[imgIdx];
+          if (!item) return;
+          zoom = item.zoom;
+          panX = item.panX;
+          panY = item.panY;
+        }
         const img = cell.querySelector('img');
-        if (!item || !img || !img.naturalWidth || !img.naturalHeight) return;
+        if (!img || !img.naturalWidth || !img.naturalHeight) return;
         const cw = cell.clientWidth;
         const ch = cell.clientHeight;
         if (!cw || !ch) return;
@@ -2837,7 +2740,7 @@
         const ctx = canvas.getContext('2d');
 
         const { drawW, drawH, x, y } = computeCroppedImageLayout(
-          cw, ch, img.naturalWidth, img.naturalHeight, item.zoom, item.panX, item.panY
+          cw, ch, img.naturalWidth, img.naturalHeight, zoom, panX, panY
         );
         ctx.drawImage(img, x * dpr, y * dpr, drawW * dpr, drawH * dpr);
 
