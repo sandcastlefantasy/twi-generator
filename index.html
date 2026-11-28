@@ -1996,13 +1996,19 @@ function refreshSingleTweetTime(idx) {
       render();
       showToast(`已将第 ${idx + 1} 条刷新为当前实时时间`);
     }
- function syncRealTimeNow(silent = false, clearCustom = false) {
+function syncRealTimeNow(silent = false, clearCustom = false) {
       const now = Date.now();
       let changed = false;
+      const autoDetailPattern = /^\d{1,2}:\d{2}\s*(AM|PM)\s*·\s*[A-Z][a-z]{2}\s+\d{1,2},\s*\d{4}$/;
+
       state.tweets.forEach((t, idx) => {
         if (clearCustom) {
           t.customTime = false;
           t.createdAt = now;
+        }
+        // 如果是系统之前生成的详情长日期且有 createdAt，解除误锁定的 customTime 使其恢复正常走时
+        if (t.customTime && t.createdAt && autoDetailPattern.test((t.time || '').trim())) {
+          t.customTime = false;
         }
         if (!t.createdAt) {
           t.createdAt = now;
@@ -2021,7 +2027,6 @@ function refreshSingleTweetTime(idx) {
 
       if (changed || clearCustom || !silent) {
         saveState();
-        // 如果正在打字，只原地更新画面上的时间文字，不重绘整个页面、绝不打断输入法光标
         if (document.activeElement && document.activeElement.isContentEditable && silent && !clearCustom) {
           document.querySelectorAll('.tweet-time-text').forEach((el, idx) => {
             if (state.tweets[idx] && el.innerText !== state.tweets[idx].time) {
