@@ -703,10 +703,7 @@
         <label>点开详情</label>
         <select id="focalSelect" onchange="setFocalIndex(this.value)"></select>
       </div>
-      <div class="tool-group" id="timeGroup">
-     <label>时间</label>
-     <button type="button" class="mini-btn blue" onclick="syncRealTimeNow(false, true)" title="将所有帖子刷新为当前设备本地真实时间">刷新实时时间</button>
-   </div>
+      
       <div class="tool-group">
         <label>宽度</label>
         <input type="range" class="studio-slider" id="widthRange" min="320" max="900" step="5" style="width:135px;" oninput="updateWidth(this.value)" />
@@ -1927,7 +1924,7 @@
       document.getElementById('modeProfileBtn').classList.toggle('active', isProfile);
       document.getElementById('modeSplitBtn').classList.toggle('active', state.layoutMode === 'split');
       document.getElementById('modeMergeBtn').classList.toggle('active', state.layoutMode === 'merge');
-      ['avatarSizeGroup', 'focalGroup', 'timeGroup', 'fontGroup','boldBtn', 'addRootBtn', 'addReplyBtn', 'clearBtn'].forEach(id => {
+      ['avatarSizeGroup', 'focalGroup','boldBtn', 'addRootBtn', 'addReplyBtn', 'clearBtn'].forEach(id => {
         const el = document.getElementById(id); if (el) el.style.display = isProfile ? 'none' : '';
       });
       rebuildDefaultCharSelect(); rebuildFocalSelect();
@@ -1976,6 +1973,20 @@
    return `${monthsEn[d.getMonth()]} ${d.getDate()}`;
  }
 
+function refreshSingleTweetTime(idx) {
+      const t = state.tweets[idx];
+      if (!t) return;
+      const now = Date.now();
+      t.customTime = false;
+      t.createdAt = now;
+      t.time = (idx === state.focalIndex)
+        ? formatDetailTime(new Date(now))
+        : formatRelativeTime(0);
+      syncLiveQuotesForTweet(t);
+      saveState();
+      render();
+      showToast(`已将第 ${idx + 1} 条刷新为当前实时时间`);
+    }
  function syncRealTimeNow(silent = false, clearCustom = false) {
       const now = Date.now();
       let changed = false;
@@ -2443,6 +2454,7 @@
           <button type="button" class="mini-btn" onclick="triggerTweetImage(${idx})">🖼 图</button>
          <button type="button" class="mini-btn blue" onclick="createQuotePostFrom(${idx})">🔁 引用此条</button>
           <button type="button" class="mini-btn" onclick="openStatsModal(${idx})">📊 数据</button>
+          <button type="button" class="mini-btn" onclick="refreshSingleTweetTime(${idx})">⏱ 刷新时间</button>
           <button type="button" class="mini-btn" onclick="addPost(false, ${idx + 1})">+回复</button>
           <button type="button" class="mini-btn" onclick="moveTweet(${idx}, -1)">↑</button>
           <button type="button" class="mini-btn" onclick="moveTweet(${idx}, 1)">↓</button>
@@ -2550,7 +2562,8 @@
 
     function renderProfileCard(workspace) {
       const char = getCharById(state.defaultCharId);
-      const uSize = Number(state.userFontSize) || 16;
+      const uSize = Number(state.userFontSize) || 16.5;
+      const bSize = Number(state.fontSize) || 15.5;
       const darkCls = state.darkMode ? ' dark' : '';
       const hasLocation = !!(char.location && char.location.trim());
       const hasWebsite = !!(char.website && char.website.trim());
@@ -2592,7 +2605,7 @@
               ${char.verified ? getVerifiedBadgeSVG(20) : ''}
             </div>
             <div class="profile-handle" style="font-size:${uSize - 1}px;">@<span class="editable-inline" contenteditable="true" oninput="updateCharacter('${char.id}','handle',this.innerText)">${escapeHtml(char.handle)}</span></div>
-            <div class="profile-bio" contenteditable="true" style="font-size:${uSize}px;" oninput="updateCharacter('${char.id}','bio',this.innerText)">${escapeHtml(char.bio || '')}</div>
+            <div class="profile-bio" contenteditable="true" style="font-size:${bSize}px;" oninput="updateCharacter('${char.id}','bio',this.innerText)">${escapeHtml(char.bio || '')}</div>
             ${(hasLocation || hasWebsite) ? `
               <div class="profile-meta-extra">
                 ${hasLocation ? `
