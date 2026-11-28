@@ -787,8 +787,7 @@
         { id: 'c2', name: '用户B', handle: 'user_b', verified: false, avatarDataUrl: '', bannerDataUrl: '', bio: '', location: '', website: '', following: '12', followers: '520', isFollowing: true, showFollowBtn: true }
       ],
       tweets: [
-        { id: 't1', isRootPost: true, charId: 'c1', replyToHandle: '', time: '10:25 AM · Nov 26, 2026', html: '', imageDataUrl: '', imageAspect: 'original', imageWidthPct: 100, imageZoom: 1, imagePanX: 0, imagePanY: 0, quote: null, replies: '', retweets: '', likes: '', bookmarks: '', views: '' },
-        { id: 't2', isRootPost: false, charId: 'c2', replyToHandle: '', time: '10min', html: '', imageDataUrl: '', imageAspect: 'original', imageWidthPct: 100, imageZoom: 1, imagePanX: 0, imagePanY: 0, quote: null, replies: '', retweets: '', likes: '', bookmarks: '', views: '' }
+        { id: 't1', isRootPost: true, charId: 'c1', replyToHandle: '', time: '10:25 AM · Nov 26, 2026', html: '', imageDataUrl: '', imageAspect: 'original', imageWidthPct: 100, imageZoom: 1, imagePanX: 0, imagePanY: 0, quote: null, replies: '', retweets: '', likes: '', bookmarks: '', views: '' }
       ]
     };
 
@@ -1463,29 +1462,29 @@
     }
 
     function startNewStoryBlank() {
-   const hasContent = state.tweets.some(t => (t.html && t.html.replace(/<br>/g, '').trim() !== '') || t.imageDataUrl || t.quote);
-   if (hasContent) {
-     const shouldSave = confirm(`开始新故事前，是否先把当前这篇《${state.currentStoryTitle || '未命名故事'}》保存到书架？\n\n点「确定」保存当前篇并开新故事；点「取消」直接开新故事。`);
-     if (shouldSave) {
-       if (!state.currentStoryId && state.currentStoryTitle === '未命名故事') state.currentStoryTitle = '故事 ' + (loadShelf().length + 1);
-       saveCurrentStoryToShelf(false);
-     }
-   }
-   unlockedMediaTarget = null;
-   const c1 = state.characters[0].id; const c2 = state.characters[1] ? state.characters[1].id : c1;
-   state.currentStoryId = '';
-   state.currentStoryTitle = `新故事 ${loadShelf().length + 1}`;
-   state.focalIndex = 0;
-   state.tweets = [
-     { id: 't_' + Date.now(), isRootPost: true, charId: c1, replyToHandle: '', createdAt: Date.now(), time: 'now', html: '', imageDataUrl: '', imageAspect: 'original', imageWidthPct: 100, imageZoom: 1, imagePanX: 0, imagePanY: 0, quote: null, replies: '', retweets: '', likes: '', bookmarks: '', views: '' },
-     { id: 't_' + (Date.now() + 1), isRootPost: false, charId: c2, replyToHandle: '', createdAt: Date.now(), time: 'now', html: '', imageDataUrl: '', imageAspect: 'original', imageWidthPct: 100, imageZoom: 1, imagePanX: 0, imagePanY: 0, quote: null, replies: '', retweets: '', likes: '', bookmarks: '', views: '' }
-   ];
-   saveState();
-   syncRealTimeNow(true, false);
-   closeStoryModal();
-   syncControls();
-   showToast('已开启新故事（角色库已保留）');
- }
+      const hasContent = state.tweets.some(t => (t.html && t.html.replace(/<br>/g, '').trim() !== '') || (t.images && t.images.length > 0) || t.quote);
+      if (hasContent) {
+        const shouldSave = confirm(`开始新故事前，是否先把当前这篇《${state.currentStoryTitle || '未命名故事'}》保存到书架？\n\n点「确定」保存当前篇并开新故事；点「取消」直接开新故事。`);
+        if (shouldSave) {
+          if (!state.currentStoryId && state.currentStoryTitle === '未命名故事') state.currentStoryTitle = '故事 ' + (loadShelf().length + 1);
+          saveCurrentStoryToShelf(false);
+        }
+      }
+      unlockedMediaTarget = null;
+      const c1 = state.defaultCharId || state.characters[0].id;
+      state.currentStoryId = '';
+      state.currentStoryTitle = `新故事 ${loadShelf().length + 1}`;
+      state.focalIndex = 0;
+      state.tweets = [
+        { id: 't_' + Date.now(), isRootPost: true, charId: c1, replyToHandle: '', createdAt: Date.now(), time: 'now', html: '', images: [], imageDataUrl: '', imageAspect: 'original', imageWidthPct: 100, imageZoom: 1, imagePanX: 0, imagePanY: 0, quote: null, replies: '', retweets: '', likes: '', bookmarks: '', views: '' }
+      ];
+      saveState();
+      syncRealTimeNow(true, false);
+      closeStoryModal();
+      syncControls();
+      render();
+      showToast('已开启新故事（角色库已保留）');
+    }
 
     function renderStoryList() {
       const container = document.getElementById('storyListContainer');
@@ -1971,32 +1970,61 @@
  }
 
  function syncRealTimeNow(silent = false, clearCustom = false) {
-   const now = Date.now();
-   state.tweets.forEach((t, idx) => {
-     if (clearCustom) {
-       t.customTime = false;
-       t.createdAt = now;
-     }
-     if (!t.createdAt) {
-       t.createdAt = now;
-     }
-     if (t.customTime) return;
-     const postDate = new Date(t.createdAt);
-     const diffMins = Math.max(0, (now - t.createdAt) / 60000);
-     t.time = (idx === state.focalIndex)
-       ? formatDetailTime(postDate)
-       : formatRelativeTime(diffMins);
-   });
-   saveState();
-   render();
-   if (!silent) showToast('已刷新为当前真实时间');
- }
+      const now = Date.now();
+      let changed = false;
+      state.tweets.forEach((t, idx) => {
+        if (clearCustom) {
+          t.customTime = false;
+          t.createdAt = now;
+        }
+        if (!t.createdAt) {
+          t.createdAt = now;
+        }
+        if (t.customTime) return;
+        const postDate = new Date(t.createdAt);
+        const diffMins = Math.max(0, (now - t.createdAt) / 60000);
+        const nextTime = (idx === state.focalIndex)
+          ? formatDetailTime(postDate)
+          : formatRelativeTime(diffMins);
+        if (t.time !== nextTime) {
+          t.time = nextTime;
+          changed = true;
+        }
+      });
 
- setInterval(() => {
-   if (state.layoutMode !== 'profile' && !document.activeElement?.isContentEditable) {
-     syncRealTimeNow(true, false);
-   }
- }, 30000);
+      if (changed || clearCustom || !silent) {
+        saveState();
+        // 如果正在打字，只原地更新画面上的时间文字，不重绘整个页面、绝不打断输入法光标
+        if (document.activeElement && document.activeElement.isContentEditable && silent && !clearCustom) {
+          document.querySelectorAll('.tweet-time-text').forEach((el, idx) => {
+            if (state.tweets[idx] && el.innerText !== state.tweets[idx].time) {
+              el.innerText = state.tweets[idx].time;
+            }
+          });
+        } else {
+          render();
+        }
+      }
+      if (!silent) showToast('已刷新为当前真实时间');
+    }
+
+    // 每 5 秒检查一次真实走时，且切回网页/亮屏瞬间立即同步
+    setInterval(() => {
+      if (state.layoutMode !== 'profile') {
+        syncRealTimeNow(true, false);
+      }
+    }, 5000);
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && state.layoutMode !== 'profile') {
+        syncRealTimeNow(true, false);
+      }
+    });
+    window.addEventListener('focus', () => {
+      if (state.layoutMode !== 'profile') {
+        syncRealTimeNow(true, false);
+      }
+    });
 
     function syncLayoutPrefsToShelf() {
    if (!state.currentStoryId) return;
@@ -2123,14 +2151,15 @@
     }
 
     function addPost(asRoot = false, index = state.tweets.length) {
-   unlockedMediaTarget = null;
-   if (state.focalIndex >= index) state.focalIndex += 1;
-   state.tweets.splice(index, 0, { id: 't_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), isRootPost: !!asRoot, charId: state.defaultCharId || state.characters[0].id, replyToHandle: '', createdAt: Date.now(), time: 'now', html: '', imageDataUrl: '', imageAspect: 'original', imageWidthPct: 100, imageZoom: 1, imagePanX: 0, imagePanY: 0, quote: null, replies: '', retweets: '', likes: '', bookmarks: '', views: '' });
-   saveState();
-   syncRealTimeNow(true, false);
-   syncControls();
-   showToast(asRoot ? '已添加一条新主帖' : '已添加一条新回复');
- }
+      unlockedMediaTarget = null;
+      if (state.focalIndex >= index) state.focalIndex += 1;
+      state.tweets.splice(index, 0, { id: 't_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), isRootPost: !!asRoot, charId: state.defaultCharId || state.characters[0].id, replyToHandle: '', createdAt: Date.now(), time: 'now', html: '', images: [], imageDataUrl: '', imageAspect: 'original', imageWidthPct: 100, imageZoom: 1, imagePanX: 0, imagePanY: 0, quote: null, replies: '', retweets: '', likes: '', bookmarks: '', views: '' });
+      saveState();
+      syncRealTimeNow(true, false);
+      syncControls();
+      render();
+      showToast(asRoot ? '已添加一条新主帖' : '已添加一条新回复');
+    }
 
     function moveTweet(index, delta) {
       unlockedMediaTarget = null;
@@ -2153,20 +2182,19 @@
     }
 
     function clearAllBlank() {
-   if (!confirm('确定要清空当前页面的所有文案和配图吗？（书架存档和角色库会保留）')) return;
-   unlockedMediaTarget = null;
-   const c1 = state.characters[0].id;
-   const c2 = state.characters[1] ? state.characters[1].id : c1;
-   state.focalIndex = 0;
-   state.tweets = [
-     { id: 't_' + Date.now(), isRootPost: true, charId: c1, replyToHandle: '', createdAt: Date.now(), time: 'now', html: '', imageDataUrl: '', imageAspect: 'original', imageWidthPct: 100, imageZoom: 1, imagePanX: 0, imagePanY: 0, quote: null, replies: '', retweets: '', likes: '', bookmarks: '', views: '' },
-     { id: 't_' + (Date.now() + 1), isRootPost: false, charId: c2, replyToHandle: '', createdAt: Date.now(), time: 'now', html: '', imageDataUrl: '', imageAspect: 'original', imageWidthPct: 100, imageZoom: 1, imagePanX: 0, imagePanY: 0, quote: null, replies: '', retweets: '', likes: '', bookmarks: '', views: '' }
-   ];
-   saveState();
-   syncRealTimeNow(true, false);
-   syncControls();
-   showToast('已清空当前编辑区');
- }
+      if (!confirm('确定要清空当前页面的所有文案和配图吗？（书架存档和角色库会保留）')) return;
+      unlockedMediaTarget = null;
+      const c1 = state.defaultCharId || state.characters[0].id;
+      state.focalIndex = 0;
+      state.tweets = [
+        { id: 't_' + Date.now(), isRootPost: true, charId: c1, replyToHandle: '', createdAt: Date.now(), time: 'now', html: '', images: [], imageDataUrl: '', imageAspect: 'original', imageWidthPct: 100, imageZoom: 1, imagePanX: 0, imagePanY: 0, quote: null, replies: '', retweets: '', likes: '', bookmarks: '', views: '' }
+      ];
+      saveState();
+      syncRealTimeNow(true, false);
+      syncControls();
+      render();
+      showToast('已清空当前编辑区');
+    }
 
     function escapeHtml(str) {
       return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -2400,7 +2428,7 @@
             ${buildMediaHTML(t, idx)}
             ${buildQuoteCardHTML(t, idx)}
             <div class="focal-meta-line">
-              <span class="editable-inline" contenteditable="true" oninput="updateTweetTimeInline(${idx}, this.innerText)">${escapeHtml(t.time)}</span>
+              <span class="editable-inline tweet-time-text" contenteditable="true" oninput="updateTweetTimeInline(${idx}, this.innerText)">${escapeHtml(t.time)}</span>
               ${t.views ? ` · <strong style="color:${state.darkMode ? '#e7e9ea' : '#0f1419'};">${escapeHtml(t.views)}</strong> 查看` : ''}
             </div>
             ${buildActionsHTML(t, idx, true)}
@@ -2423,7 +2451,7 @@
             <div class="tweet-header">
               <div class="user-meta" style="font-size:${uSize}px;">
                 <span class="display-name">${escapeHtml(char.name)}${char.verified ? getVerifiedBadgeSVG(18) : ''}</span>
-                <span class="handle-time" style="font-size:${uSize}px;">@${escapeHtml(char.handle)} · <span class="editable-inline" contenteditable="true" oninput="updateTweetTimeInline(${idx}, this.innerText)">${escapeHtml(t.time)}</span></span>
+                <span class="handle-time" style="font-size:${uSize}px;">@${escapeHtml(char.handle)} · <span class="editable-inline tweet-time-text" contenteditable="true" oninput="updateTweetTimeInline(${idx}, this.innerText)">${escapeHtml(t.time)}</span></span>
               </div>
               ${moreIconSVG}
             </div>
