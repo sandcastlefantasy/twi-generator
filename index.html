@@ -215,15 +215,47 @@
     .profile-card.dark .profile-stats strong { color: #e7e9ea; }
 
     /* ================== 推文卡片本体 ================== */
-    .tweet-card { position: relative; background: #ffffff; color: #0f1419; padding: 12px 14px 10px 14px; display: flex; flex-direction: row; align-items: stretch; overflow: hidden; flex-shrink: 0; margin: 0; --avatar-size: 42px; }
+    .tweet-card { position: relative; background: #ffffff; color: #0f1419; padding: 12px 14px 10px 14px; display: flex; flex-direction: row; align-items: stretch; overflow: hidden; flex-shrink: 0; margin: 0; --avatar-size: 48px; }
     .tweet-card.focal-post { flex-direction: column; padding-bottom: 12px; }
     .workspace.merged-mode .tweet-card { box-shadow: none; background: transparent; }
     .workspace.merged-mode .tweet-card.new-root-divider { border-top: 1px solid #eff3f4; }
     .workspace.merged-mode .tweet-card.dark.new-root-divider { border-top-color: #2f3336; }
-
-    .hover-tools { position: absolute; right: 38px; top: 8px; z-index: 20; display: none; align-items: center; gap: 4px; flex-wrap: wrap; max-width: calc(100% - 96px); background: rgba(255,255,255,0.97); border: 1px solid #cfd9de; padding: 4px 6px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.12); }
-    .tweet-card.dark .hover-tools { background: rgba(22,24,28,0.97); border-color: #333639; }
-    .tweet-card:hover .hover-tools, .tweet-card:focus-within .hover-tools, .tweet-card.touch-active .hover-tools { display: flex; }
+    .hover-tools {
+      position: relative;
+      display: none;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+      width: 100%;
+      margin: 6px 0 8px;
+      background: #f7f9f9;
+      border: 1px solid #cfd9de;
+      padding: 6px 8px;
+      border-radius: 10px;
+      z-index: 15;
+    }
+    .tweet-card.dark .hover-tools {
+      background: #16181c;
+      border-color: #333639;
+    }
+    .tweet-card.tools-open .hover-tools {
+      display: flex;
+    }
+    .card-more-trigger {
+      cursor: pointer;
+      padding: 4px 6px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .card-more-trigger:hover,
+    .tweet-card.tools-open .card-more-trigger {
+      background: rgba(29, 155, 240, 0.14);
+    }
+    body.screenshot-mode .card-more-trigger {
+      pointer-events: none;
+    }
 
     .merged-shell { position: relative; background: #ffffff; box-shadow: 0 2px 14px rgba(0, 0, 0, 0.07); overflow: hidden; display: flex; flex-direction: column; }
     .merged-shell.dark { background: #000000; }
@@ -731,7 +763,7 @@
   </div>
 
  <script>
-    const STORAGE_KEY = 'twi_thread_studio_multi_v23';
+    const STORAGE_KEY = 'twi_thread_studio_multi_v24';
     const SHELF_KEY = 'twi_thread_story_shelf_v1';
 
     const DEFAULT_DATA = {
@@ -743,8 +775,8 @@
       defaultCharId: 'c1',
       defaultTime: '10min',
       width: 430,
-      avatarSize: 42,
-      userFontSize: 15,
+      avatarSize: 48,
+      userFontSize: 16.5,
       fontSize: 15.5,
       watermarkText: '',
       watermarkOpacity: 0.06,
@@ -1398,12 +1430,12 @@
    const loaded = { ...DEFAULT_DATA, ...JSON.parse(JSON.stringify(found.data)) };
 
    // 升级旧版默认尺寸（640宽 / 44头像 / 16&17.5字号）到新版比例；手动改过的特殊尺寸保持不变
-   if (loaded.width === 640 && loaded.avatarSize === 44 && loaded.userFontSize === 16 && loaded.fontSize === 17.5) {
-     loaded.width = 430;
-     loaded.avatarSize = 42;
-     loaded.userFontSize = 15;
-     loaded.fontSize = 15.5;
-   }
+  if ((loaded.width === 640 || loaded.width === 430) && (loaded.avatarSize === 44 || loaded.avatarSize === 42)) {
+        loaded.width = 430;
+        loaded.avatarSize = 48;
+        loaded.userFontSize = 16.5;
+        loaded.fontSize = 15.5;
+      }
 
    loaded.tweets = (loaded.tweets || []).map(t => {
      const norm = normalizeTweetMedia(t);
@@ -1896,10 +1928,10 @@
       document.getElementById('mainExportBtn').textContent = isProfile ? '保存主页 PNG' : (state.layoutMode === 'merge' ? '保存长图 PNG' : '生成全部 PNG');
       document.getElementById('widthRange').value = state.width;
       document.getElementById('widthInput').value = state.width;
-      const avSize = Number(state.avatarSize) || 42;
+      const avSize = Number(state.avatarSize) || 48;
       document.getElementById('avatarSizeRange').value = avSize;
       document.getElementById('avatarSizeInput').value = avSize;
-      const uSize = Number(state.userFontSize) || 15;
+      const uSize = Number(state.userFontSize) || 16.5;
       document.getElementById('userFontSizeRange').value = uSize;
       document.getElementById('userFontSizeInput').value = uSize;
       document.getElementById('fontSizeRange').value = state.fontSize;
@@ -1991,7 +2023,7 @@
    requestAnimationFrame(syncZoomAfterRender);
  }
  function updateAvatarSize(val) {
-   const num = Math.max(32, Math.min(68, Math.round(Number(val) || 42)));
+   const num = Math.max(32, Math.min(68, Math.round(Number(val) || 48)));
    state.avatarSize = num;
    document.getElementById('avatarSizeRange').value = num;
    document.getElementById('avatarSizeInput').value = num;
@@ -2000,7 +2032,7 @@
    render();
  }
  function updateUserFontSize(val) {
-   const num = Math.max(12, Math.min(26, Number(val) || 15));
+   const num = Math.max(12, Math.min(26, Number(val) || 16.5));
    state.userFontSize = num;
    document.getElementById('userFontSizeRange').value = num;
    document.getElementById('userFontSizeInput').value = num;
@@ -2301,12 +2333,25 @@
       saveState();
     }
 
+    function toggleCardTools(btn) {
+      const card = btn.closest('.tweet-card');
+      if (!card) return;
+      const willOpen = !card.classList.contains('tools-open');
+      document.querySelectorAll('.tweet-card.tools-open').forEach(el => el.classList.remove('tools-open'));
+      if (willOpen) card.classList.add('tools-open');
+    }
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.hover-tools') && !e.target.closest('.card-more-trigger')) {
+        document.querySelectorAll('.tweet-card.tools-open').forEach(el => el.classList.remove('tools-open'));
+      }
+    });
+
     function buildSingleTweetCard(t, idx, hasPrevConnected, hasNextConnected) {
       const char = getCharById(t.charId);
       const isRoot = isPostRoot(idx);
       const isFocal = state.focalIndex === idx;
-      const avSize = Number(state.avatarSize) || 44;
-      const uSize = Number(state.userFontSize) || 16;
+      const avSize = Number(state.avatarSize) || 48;
+      const uSize = Number(state.userFontSize) || 16.5;
       const bSize = Number(state.fontSize) || 15.5;
       const darkCls = state.darkMode ? ' dark' : '';
       const dividerCls = (state.layoutMode === 'merge' && idx > 0 && isRoot && !hasPrevConnected) ? ' new-root-divider' : '';
@@ -2330,14 +2375,13 @@
         </div>
       `;
 
-      const moreIconSVG = `<svg viewBox="0 0 24 24" width="18" height="18" fill="#536471" style="flex-shrink:0;"><path d="M3 12c0-1.1.9-2 2-2s2 .9 2 2-.9 2-2 2-2-.9-2-2zm9 2c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm7 0c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2z"/></svg>`;
+      const moreIconSVG = `<span class="card-more-trigger" title="打开/收起此条操作菜单" onclick="event.stopPropagation(); toggleCardTools(this)"><svg viewBox="0 0 24 24" width="18" height="18" fill="#536471" style="flex-shrink:0;"><path d="M3 12c0-1.1.9-2 2-2s2 .9 2 2-.9 2-2 2-2-.9-2-2zm9 2c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm7 0c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2z"/></svg></span>`;
 
       if (isFocal) {
         const replyHandle = getReplyTargetHandle(idx);
         return `
-          <div class="tweet-card focal-post${darkCls}${dividerCls}${hasNextConnected ? ' focal-divider-bottom' : ''}" style="width:${state.width}px;--avatar-size:${avSize}px;" onclick="this.classList.toggle('touch-active')">
+          <div class="tweet-card focal-post${darkCls}${dividerCls}${hasNextConnected ? ' focal-divider-bottom' : ''}" style="width:${state.width}px;--avatar-size:${avSize}px;">
             ${buildWatermarkHTML()}
-            ${hoverToolsHTML}
             <div class="focal-header">
               <div class="focal-user">
                 <div class="avatar-circle" onclick="event.stopPropagation(); triggerCharAvatar('${char.id}')">
@@ -2345,11 +2389,12 @@
                 </div>
                 <div class="focal-names" style="font-size:${uSize}px;">
                   <span class="display-name">${escapeHtml(char.name)}${char.verified ? getVerifiedBadgeSVG(18) : ''}</span>
-                  <span class="handle-sub" style="font-size:${Math.max(12, uSize - 1.5)}px;">@${escapeHtml(char.handle)}</span>
+                  <span class="handle-sub" style="font-size:${Math.max(13, uSize - 1)}px;">@${escapeHtml(char.handle)}</span>
                 </div>
               </div>
               ${moreIconSVG}
             </div>
+            ${hoverToolsHTML}
             ${!isRoot ? `<div class="replying-to">回复 <span class="mention">@<span class="editable-inline" contenteditable="true" oninput="updateReplyTargetInline(${idx}, this.innerText)" onblur="render()">${escapeHtml(replyHandle)}</span></span></div>` : ''}
             <div class="tweet-body" contenteditable="true" data-idx="${idx}" data-placeholder="点击输入正文内容……" style="font-size:${bSize + 1}px;" oninput="updateTweetHtml(${idx}, this.innerHTML)">${t.html || ''}</div>
             ${buildMediaHTML(t, idx)}
@@ -2365,9 +2410,8 @@
 
       const replyHandle = getReplyTargetHandle(idx);
       return `
-        <div class="tweet-card${darkCls}${dividerCls}" style="width:${state.width}px;--avatar-size:${avSize}px;" onclick="this.classList.toggle('touch-active')">
+        <div class="tweet-card${darkCls}${dividerCls}" style="width:${state.width}px;--avatar-size:${avSize}px;">
           ${buildWatermarkHTML()}
-          ${hoverToolsHTML}
           ${hasPrevConnected ? `<div class="thread-line-top"></div>` : ''}
           ${hasNextConnected ? `<div class="thread-line-bottom"></div>` : ''}
           <div class="avatar-col">
@@ -2378,12 +2422,13 @@
           <div class="content-col">
             <div class="tweet-header">
               <div class="user-meta" style="font-size:${uSize}px;">
-                <span class="display-name">${escapeHtml(char.name)}${char.verified ? getVerifiedBadgeSVG(17) : ''}</span>
-                <span class="handle-time" style="font-size:${Math.max(12, uSize - 1)}px;">@${escapeHtml(char.handle)} · <span class="editable-inline" contenteditable="true" oninput="updateTweetTimeInline(${idx}, this.innerText)">${escapeHtml(t.time)}</span></span>
+                <span class="display-name">${escapeHtml(char.name)}${char.verified ? getVerifiedBadgeSVG(18) : ''}</span>
+                <span class="handle-time" style="font-size:${uSize}px;">@${escapeHtml(char.handle)} · <span class="editable-inline" contenteditable="true" oninput="updateTweetTimeInline(${idx}, this.innerText)">${escapeHtml(t.time)}</span></span>
               </div>
               ${moreIconSVG}
             </div>
-            ${!isRoot ? `<div class="replying-to" style="font-size:${Math.max(12, bSize - 2.5)}px;">回复 <span class="mention">@<span class="editable-inline" contenteditable="true" oninput="updateReplyTargetInline(${idx}, this.innerText)" onblur="render()">${escapeHtml(replyHandle)}</span></span></div>` : ''}
+            ${hoverToolsHTML}
+            ${!isRoot ? `<div class="replying-to" style="font-size:${Math.max(13, bSize - 1.5)}px;">回复 <span class="mention">@<span class="editable-inline" contenteditable="true" oninput="updateReplyTargetInline(${idx}, this.innerText)" onblur="render()">${escapeHtml(replyHandle)}</span></span></div>` : ''}
             <div class="tweet-body" contenteditable="true" data-idx="${idx}" data-placeholder="${isRoot ? '点击输入主帖内容……' : '点击输入回复内容……'}" style="font-size:${bSize}px;" oninput="updateTweetHtml(${idx}, this.innerHTML)">${t.html || ''}</div>
             ${buildMediaHTML(t, idx)}
             ${buildQuoteCardHTML(t, idx)}
@@ -2392,7 +2437,6 @@
         </div>
       `;
     }
-
     function updateTweetHtml(idx, html) {
       if (!state.tweets[idx]) return;
       state.tweets[idx].html = html;
