@@ -1444,8 +1444,12 @@
         replies: '', retweets: '', likes: '', bookmarks: '', views: ''
       };
       unlockedMediaTarget = null;
-      state.tweets.splice(sourceIdx + 1, 0, newPost);
-      state.focalIndex = sourceIdx + 1;
+      let insertIdx = sourceIdx + 1;
+      while (insertIdx < state.tweets.length && !isPostRoot(insertIdx)) {
+        insertIdx++;
+      }
+      state.tweets.splice(insertIdx, 0, newPost);
+      state.focalIndex = insertIdx;
       saveState();
       syncRealTimeNow(true, false);
       syncControls();
@@ -1453,6 +1457,36 @@
       showToast(`已生成引用新主帖（修改第 ${sourceIdx + 1} 条原帖时将自动实时同步）`);
     }
 
+    function attachQuoteToTweet(targetIdx, sourceTweetId) {
+      const targetTweet = state.tweets[targetIdx];
+      if (!targetTweet) return;
+      if (!sourceTweetId) {
+        targetTweet.quote = null;
+        saveState();
+        render();
+        showToast('已取消引用');
+        return;
+      }
+      const srcIdx = state.tweets.findIndex(item => item.id === sourceTweetId);
+      const srcTweet = state.tweets[srcIdx];
+      if (!srcTweet) return;
+      const srcChar = getCharById(srcTweet.charId);
+      targetTweet.quote = {
+        sourceTweetId: srcTweet.id,
+        charId: srcChar.id,
+        avatarDataUrl: srcChar.avatarDataUrl || '',
+        name: srcChar.name,
+        handle: srcChar.handle,
+        time: srcTweet.time || '2小时',
+        verified: !!srcChar.verified,
+        text: htmlToPlainText(srcTweet.html),
+        images: (srcTweet.images || []).map(im => im.url).filter(Boolean),
+        imageDataUrl: ''
+      };
+      saveState();
+      render();
+      showToast(`已将第 ${srcIdx + 1} 条嵌入当前帖子（原帖更新时自动实时同步）`);
+    }
     function removeQuoteCard(idx) {
       state.tweets[idx].quote = null;
       saveState();
@@ -2541,13 +2575,20 @@ function syncRealTimeNow(silent = false, clearCustom = false) {
       if (!card) return;
       const willOpen = !card.classList.contains('tools-open');
       document.querySelectorAll('.tweet-card.tools-open').forEach(el => el.classList.remove('tools-open'));
-      if (willOpen) card.classList.add('tools-open');
-    }
-    document.addEventListener('click', (e) => {
-      if (!e.target.closest('.hover-tools') && !e.target.closest('.card-more-trigger')) {
-        document.querySelectorAll('.tweet-card.tools-open').forEach(el => el.classList.remove('tools-open'));
+      if (willOpen) {
+        const picker = card.querySelector('.quote-picker-select');
+        if (picker) {
+          const idx = Number(picker.dataset.idx);
+          if (!isNaN(idx)) picker.innerHTML = buildQuoteOptionsForIndex(idx);
+        }
+        card.classList.add('tools-open');
       }
-    });
+    }
+document.addEventListener('click', (e) => {
+   if (!e.target.closest('.hover-tools') && !e.target.closest('.card-more-trigger')) {
+     document.querySelectorAll('.tweet-card.tools-open').forEach(el => el.classList.remove('tools-open'));
+   }
+ });
 
     function buildSingleTweetCard(t, idx, hasPrevConnected, hasNextConnected) {
       const char = getCharById(t.charId);
@@ -2562,6 +2603,7 @@ function syncRealTimeNow(silent = false, clearCustom = false) {
       const charOptions = state.characters.map(c =>
         `<option value="${c.id}" ${c.id === char.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`
       ).join('');
+      const quoteOptions = buildQuoteOptionsForIndex(idx);
 
       const hoverToolsHTML = `
         <div class="hover-tools" onmousedown="if(event.target.tagName!=='SELECT') event.preventDefault()" onclick="event.stopPropagation()">
@@ -2569,7 +2611,7 @@ function syncRealTimeNow(silent = false, clearCustom = false) {
           <button type="button" class="mini-btn ${isFocal ? 'active-pill' : ''}" onclick="toggleFocalOnCard(${idx})">${isFocal ? '取消详情' : '点开详情'}</button>
           ${idx > 0 ? `<button type="button" class="mini-btn" onclick="togglePostType(${idx})">${isRoot ? '转回复' : '转主帖'}</button>` : ''}
           <button type="button" class="mini-btn" onclick="triggerTweetImage(${idx})">🖼 图</button>
-         <button type="button" class="mini-btn blue" onclick="createQuotePostFrom(${idx})">🔁 引用此条</button>
+         <button type="button" class="mini-btn blue" onclick="createQuotePostFrom(${idx})">🔁 引用此条</button> <select class="char-select quote-picker-select" data-idx="${idx}" title="让当前这条主帖/回复直接嵌入引用其他帖子" onchange="attachQuoteToTweet(${idx}, this.value)">${quoteOptions}</select>
           <button type="button" class="mini-btn" onclick="openStatsModal(${idx})">📊 数据</button>
           <button type="button" class="mini-btn" onclick="refreshSingleTweetTime(${idx})">⏱ 刷新时间</button>
           <button type="button" class="mini-btn" onclick="addPost(false, ${idx + 1})">+回复</button>
@@ -2641,10 +2683,29 @@ function syncRealTimeNow(silent = false, clearCustom = false) {
         </div>
       `;
     }
+    function buildQuoteOptionsForIndex(targetIdx) {
+      const targetTweet = state.tweets[targetIdx];
+      return `<option value="">📎 引用某条…</option>` + state.tweets
+        .map((item, i) => ({ item, i }))
+        .filter(({ i }) => i !== targetIdx)
+        .map(({ item, i }) => {
+          const c = getCharById(item.charId);
+          const preview = htmlToPlainText(item.html).replace(/\s+/g, ' ').slice(0, 10)
+            || ((item.images && item.images.length) ? `[${item.images.length}图]` : '空白帖');
+          const selected = (targetTweet && targetTweet.quote && targetTweet.quote.sourceTweetId === item.id) ? 'selected' : '';
+          return `<option value="${item.id}" ${selected}>引用#${i + 1} ${escapeHtml(c.name)}: ${escapeHtml(preview)}</option>`;
+        }).join('');
+    }
+
     function syncLiveQuotesForTweet(sourceTweet) {
       if (!sourceTweet || !sourceTweet.id) return;
       const newPlainText = htmlToPlainText(sourceTweet.html);
       const newTime = sourceTweet.time || '';
+      const srcIdx = state.tweets.findIndex(item => item.id === sourceTweet.id);
+      const srcChar = getCharById(sourceTweet.charId);
+      const preview = newPlainText.replace(/\s+/g, ' ').slice(0, 10)
+        || ((sourceTweet.images && sourceTweet.images.length) ? `[${sourceTweet.images.length}图]` : '空白帖');
+
       state.tweets.forEach((otherTweet, otherIdx) => {
         if (otherTweet.quote && otherTweet.quote.sourceTweetId === sourceTweet.id) {
           otherTweet.quote.text = newPlainText;
@@ -2655,6 +2716,12 @@ function syncRealTimeNow(silent = false, clearCustom = false) {
           }
         }
       });
+
+      if (srcIdx >= 0) {
+        document.querySelectorAll(`.quote-picker-select option[value="${sourceTweet.id}"]`).forEach(opt => {
+          opt.textContent = `引用#${srcIdx + 1} ${srcChar.name}: ${preview}`;
+        });
+      }
     }
 
     function updateTweetHtml(idx, html) {
@@ -2724,7 +2791,7 @@ function syncRealTimeNow(silent = false, clearCustom = false) {
             <div class="profile-handle" style="font-size:${uSize - 1}px;">@<span class="editable-inline" contenteditable="true" oninput="updateCharacter('${char.id}','handle',this.innerText)">${escapeHtml(char.handle)}</span></div>
             <div class="profile-bio" contenteditable="true" style="font-size:${bSize}px;" oninput="updateCharacter('${char.id}','bio',this.innerText)">${escapeHtml(char.bio || '')}</div>
             ${(hasLocation || hasWebsite) ? `
-              <div class="profile-meta-extra">
+              <div class="profile-meta-extra" style="font-size:${Math.max(12, bSize - 1.5)}px;">
                 ${hasLocation ? `
                   <span class="profile-meta-item">
                     <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
@@ -2739,7 +2806,7 @@ function syncRealTimeNow(silent = false, clearCustom = false) {
                 ` : ''}
               </div>
             ` : ''}
-            <div class="profile-stats">
+            <div class="profile-stats" style="font-size:${Math.max(12, bSize - 1)}px;">
               <span><strong class="editable-inline" contenteditable="true" oninput="updateCharacter('${char.id}','following',this.innerText)">${escapeHtml(char.following || '30')}</strong> 正在关注</span>
               <span><strong class="editable-inline" contenteditable="true" oninput="updateCharacter('${char.id}','followers',this.innerText)">${escapeHtml(char.followers || '7,769')}</strong> 关注者</span>
             </div>
