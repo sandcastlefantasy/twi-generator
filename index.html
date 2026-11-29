@@ -664,6 +664,34 @@
   <input type="file" id="charAvatarInput" accept="image/*" style="display:none" onchange="handleCharAvatarSelected(event)" />
   <input type="file" id="charBannerInput" accept="image/*" style="display:none" onchange="handleCharBannerSelected(event)" />
 
+<!-- 🕒 设定帖子发布日期与时间弹窗 -->
+  <div class="modal-backdrop" id="timePickerModal" onclick="if(event.target===this) closeTimePickerModal()">
+    <div class="modal-box" style="width: 400px;">
+      <h3 id="timePickerModalTitle">设定发布日期与时间</h3>
+      <p style="margin:0 0 12px;font-size:12px;color:#536471;">选好后，列表上沿自动显示「2h」或「18/09/2026」，点开详情下沿自动显示「10:25 AM · Sep 18, 2026」。</p>
+      <div class="modal-grid">
+        <div class="modal-field">
+          <label>📅 发布日期</label>
+          <input type="date" id="tpDateInput" />
+        </div>
+        <div class="modal-field">
+          <label>⏰ 具体时间</label>
+          <input type="time" id="tpTimeInput" />
+        </div>
+        <div class="modal-field" style="grid-column: span 2;">
+          <label>✍️ 或直接自定义显示文字（留空则按上方日期时间自动双轨换算）</label>
+          <input type="text" id="tpCustomTextInput" placeholder="如：2h、18/09/2026 或 10:25 AM · Sep 18, 2026" />
+        </div>
+      </div>
+      <div class="modal-footer" style="justify-content: space-between;">
+        <button type="button" class="btn btn-outline" onclick="setTimePickerToNow()">设为此刻实时</button>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="btn btn-outline" onclick="closeTimePickerModal()">取消</button>
+          <button type="button" class="btn btn-blue" onclick="saveTimePickerModal()">确定应用</button>
+        </div>
+      </div>
+    </div>
+  </div>
   <!-- 互动数据弹窗 -->
   <div class="modal-backdrop" id="statsModal" onclick="if(event.target===this) closeStatsModal()">
     <div class="modal-box">
@@ -997,6 +1025,7 @@
     let pendingCharAvatarId = null;
     let pendingCharBannerId = null;
     let editingStatsIdx = null;
+    let editingTimeIdx = null;
     let editingQuoteIdx = null;
     let editingMediaSizeIdx = null;
     let editingMediaSubIdx = 0;
@@ -1552,7 +1581,6 @@
       let title = (inputEl ? inputEl.value.trim() : '') || state.currentStoryTitle || '未命名故事';
       if (saveAsCopy && title === state.currentStoryTitle) title = title + ' (副本)';
       const snapshot = JSON.parse(JSON.stringify(state));
-      snapshot.tweets.forEach(t => { t.customTime = true; });
       snapshot.currentStoryTitle = title;
       let storyId = (!saveAsCopy && state.currentStoryId) ? state.currentStoryId : ('story_' + Date.now());
       snapshot.currentStoryId = storyId;
@@ -2033,6 +2061,70 @@
       t.likes = document.getElementById('mLikes').value.trim(); t.bookmarks = document.getElementById('mBookmarks').value.trim();
       t.views = document.getElementById('mViews').value.trim(); saveState(); closeStatsModal(); render(); showToast('互动数据已更新');
     }
+    function openTimePickerModal(idx) {
+      editingTimeIdx = idx;
+      const t = state.tweets[idx];
+      if (!t) return;
+      const d = new Date(Number(t.createdAt) || Date.now());
+      const pad = n => String(n).padStart(2, '0');
+      const dateEl = document.getElementById('tpDateInput');
+      const timeEl = document.getElementById('tpTimeInput');
+      const customEl = document.getElementById('tpCustomTextInput');
+
+      document.getElementById('timePickerModalTitle').textContent = `设定第 ${idx + 1} 条的日期与时间`;
+      dateEl.value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      timeEl.value = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      customEl.value = t.customTime ? (t.time || '') : '';
+
+      // 只要拨动了日历或时间盘，自动清空下方纯自定义文本，避免旧文字覆盖日历选择
+      dateEl.oninput = () => { customEl.value = ''; };
+      timeEl.oninput = () => { customEl.value = ''; };
+
+      document.getElementById('timePickerModal').classList.add('open');
+    }
+
+    function closeTimePickerModal() {
+      document.getElementById('timePickerModal').classList.remove('open');
+      editingTimeIdx = null;
+    }
+
+    function setTimePickerToNow() {
+      const d = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      document.getElementById('tpDateInput').value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      document.getElementById('tpTimeInput').value = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      document.getElementById('tpCustomTextInput').value = '';
+    }
+
+    function saveTimePickerModal() {
+      if (editingTimeIdx === null) return;
+      const idx = editingTimeIdx;
+      const t = state.tweets[idx];
+      const customStr = document.getElementById('tpCustomTextInput').value.trim();
+      const dateStr = document.getElementById('tpDateInput').value;
+      const timeStr = document.getElementById('tpTimeInput').value || '12:00';
+
+      if (dateStr) {
+        const [y, m, day] = dateStr.split('-').map(Number);
+        const [hh, mm] = timeStr.split(':').map(Number);
+        const dt = new Date(y, (m || 1) - 1, day || 1, hh || 0, mm || 0, 0, 0);
+        if (!isNaN(dt.getTime())) t.createdAt = dt.getTime();
+      }
+
+      if (customStr) {
+        t.customTime = true;
+        t.time = customStr;
+      } else {
+        t.customTime = false;
+        t.time = computeDisplayTimeForTweet(t, idx, Date.now());
+      }
+
+      syncLiveQuotesForTweet(t);
+      saveState();
+      closeTimePickerModal();
+      render();
+      showToast('发布时间已更新');
+    }
 
     function toggleBoldSelection() {
       document.execCommand('bold', false, null);
@@ -2133,53 +2225,96 @@
    return `${h12}:${m} ${isPM ? 'PM' : 'AM'} · ${monthsEn[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
  }
 
- function formatRelativeTime(minutesAgo) {
-   const mins = Math.floor(minutesAgo);
-   if (mins < 1) return 'now';
-   if (mins < 60) return `${mins}m`;
-   if (mins < 1440) return `${Math.floor(mins / 60)}h`;
-   const d = new Date(Date.now() - mins * 60000);
-   const monthsEn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-   return `${monthsEn[d.getMonth()]} ${d.getDate()}`;
- }
+ function formatRelativeTime(minutesAgo, createdAtMs) {
+      const mins = Math.floor(minutesAgo);
+      if (mins < 1) return 'now';
+      if (mins < 60) return `${mins}m`;
+      if (mins < 1440) return `${Math.floor(mins / 60)}h`;
+      const d = new Date(createdAtMs || (Date.now() - mins * 60000));
+      const pad = n => String(n).padStart(2, '0');
+      return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+    }
 
-function refreshSingleTweetTime(idx) {
+    function parseEditableDateTime(str) {
+      const s = String(str || '').trim();
+      // 1. 匹配详情格式: 10:25 AM · Sep 18, 2026
+      const mDetail = s.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)\s*·\s*([A-Za-z]{3})\s+(\d{1,2}),\s*(\d{4})$/i);
+      if (mDetail) {
+        const months = { jan:0, feb:1, mar:2, apr:3, may:4, jun:5, jul:6, aug:7, sep:8, oct:9, nov:10, dec:11 };
+        const mon = months[mDetail[4].toLowerCase()];
+        if (mon !== undefined) {
+          let h = Number(mDetail[1]) % 12;
+          if (mDetail[3].toUpperCase() === 'PM') h += 12;
+          const d = new Date(Number(mDetail[6]), mon, Number(mDetail[5]), h, Number(mDetail[2]), 0, 0);
+          if (!isNaN(d.getTime())) return d.getTime();
+        }
+      }
+      // 2. 匹配上沿日期格式: 18/09/2026
+      const mSlash = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+      if (mSlash) {
+        const d = new Date(Number(mSlash[3]), Number(mSlash[2]) - 1, Number(mSlash[1]), 12, 0, 0, 0);
+        if (!isNaN(d.getTime())) return d.getTime();
+      }
+      // 3. 匹配相对时间: now / 15m / 6h（手打后自动推算对应时间戳，点开详情立刻显示具体日期时间）
+      if (/^now$/i.test(s)) return Date.now();
+      const mRel = s.match(/^(\d+)\s*([mh])$/i);
+      if (mRel) {
+        const val = Number(mRel[1]);
+        const unit = mRel[2].toLowerCase();
+        const ms = unit === 'h' ? val * 3600000 : val * 60000;
+        return Date.now() - ms;
+      }
+      return null;
+    }
+
+    function computeDisplayTimeForTweet(t, idx, nowMs = Date.now()) {
+      if (t.customTime) return t.time || '';
+      const ts = Number(t.createdAt) || nowMs;
+      const postDate = new Date(ts);
+      const diffMins = Math.max(0, (nowMs - ts) / 60000);
+      return (idx === state.focalIndex)
+        ? formatDetailTime(postDate)
+        : formatRelativeTime(diffMins, ts);
+    }
+
+    function refreshSingleTweetTime(idx) {
       const t = state.tweets[idx];
       if (!t) return;
       const now = Date.now();
       t.customTime = false;
       t.createdAt = now;
-      t.time = (idx === state.focalIndex)
-        ? formatDetailTime(new Date(now))
-        : formatRelativeTime(0);
+      t.time = computeDisplayTimeForTweet(t, idx, now);
       syncLiveQuotesForTweet(t);
       saveState();
       render();
       showToast(`已将第 ${idx + 1} 条刷新为当前实时时间`);
     }
-function syncRealTimeNow(silent = false, clearCustom = false) {
+
+    function syncRealTimeNow(silent = false, clearCustom = false) {
       const now = Date.now();
       let changed = false;
-      const autoDetailPattern = /^\d{1,2}:\d{2}\s*(AM|PM)\s*·\s*[A-Z][a-z]{2}\s+\d{1,2},\s*\d{4}$/;
 
       state.tweets.forEach((t, idx) => {
         if (clearCustom) {
           t.customTime = false;
           t.createdAt = now;
         }
-        // 如果是系统之前生成的详情长日期且有 createdAt，解除误锁定的 customTime 使其恢复正常走时
-        if (t.customTime && t.createdAt && autoDetailPattern.test((t.time || '').trim())) {
-          t.customTime = false;
+        // 自动清洗历史存档：若旧帖被锁了 customTime，但内容本身是 6h / 30m / 日期格式，则自动还原为双轨时间
+        if (t.customTime) {
+          const legacyParsed = parseEditableDateTime(t.time);
+          if (legacyParsed) {
+            t.createdAt = legacyParsed;
+            t.customTime = false;
+            changed = true;
+          }
         }
         if (!t.createdAt) {
-          t.createdAt = now;
+          const parsed = parseEditableDateTime(t.time);
+          t.createdAt = parsed || now;
+          if (parsed) t.customTime = false;
         }
         if (t.customTime) return;
-        const postDate = new Date(t.createdAt);
-        const diffMins = Math.max(0, (now - t.createdAt) / 60000);
-        const nextTime = (idx === state.focalIndex)
-          ? formatDetailTime(postDate)
-          : formatRelativeTime(diffMins);
+        const nextTime = computeDisplayTimeForTweet(t, idx, now);
         if (t.time !== nextTime) {
           t.time = nextTime;
           changed = true;
@@ -2188,8 +2323,10 @@ function syncRealTimeNow(silent = false, clearCustom = false) {
 
       if (changed || clearCustom || !silent) {
         saveState();
+        // 正在编辑任意内容（含时间框）时，绝不重绘 DOM 或覆盖正在输入的时间文字
         if (document.activeElement && document.activeElement.isContentEditable && silent && !clearCustom) {
           document.querySelectorAll('.tweet-time-text').forEach((el, idx) => {
+            if (document.activeElement === el) return;
             if (state.tweets[idx] && el.innerText !== state.tweets[idx].time) {
               el.innerText = state.tweets[idx].time;
             }
@@ -2623,10 +2760,17 @@ function syncRealTimeNow(silent = false, clearCustom = false) {
  }
 
     function updateTweetTimeInline(idx, val) {
-      if (!state.tweets[idx]) return;
-      state.tweets[idx].time = val.trim();
-      state.tweets[idx].customTime = val.trim() !== '';
-      syncLiveQuotesForTweet(state.tweets[idx]);
+      const t = state.tweets[idx];
+      if (!t) return;
+      const trimmed = val.trim();
+      t.time = trimmed;
+      t.customTime = true; // 立即锁定，防止 5 秒定时器回弹覆盖
+      const parsedTs = parseEditableDateTime(trimmed);
+      if (parsedTs) {
+        t.createdAt = parsedTs;
+        t.customTime = false; // 识别为有效日期时间，切详情/退详情时自动双轨切换格式
+      }
+      syncLiveQuotesForTweet(t);
       saveState();
     }
 
@@ -2679,7 +2823,8 @@ document.addEventListener('click', (e) => {
           <button type="button" class="mini-btn" onclick="triggerTweetImage(${idx})">🖼 图</button>
          <button type="button" class="mini-btn blue" onclick="createQuotePostFrom(${idx})">🔁 引用此条</button> <select class="char-select quote-picker-select" data-idx="${idx}" title="让当前这条主帖/回复直接嵌入引用其他帖子" onchange="attachQuoteToTweet(${idx}, this.value)">${quoteOptions}</select>
           <button type="button" class="mini-btn" onclick="openStatsModal(${idx})">📊 数据</button>
-          <button type="button" class="mini-btn" onclick="refreshSingleTweetTime(${idx})">⏱ 刷新时间</button>
+          <button type="button" class="mini-btn" onclick="openTimePickerModal(${idx})">📅 改时间</button>
+          <button type="button" class="mini-btn" onclick="refreshSingleTweetTime(${idx})">⏱ 刷新此刻</button>
           <button type="button" class="mini-btn" onclick="addPost(false, ${idx + 1})">+回复</button>
           <button type="button" class="mini-btn" onclick="moveTweet(${idx}, -1)">↑</button>
           <button type="button" class="mini-btn" onclick="moveTweet(${idx}, 1)">↓</button>
