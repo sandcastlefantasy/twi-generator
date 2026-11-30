@@ -831,8 +831,8 @@
       darkMode: false,
       endCap: true,
       characters: [
-        { id: 'c1', name: '用户A', handle: 'user_a', verified: false, avatarDataUrl: '', bannerDataUrl: '', bio: '', location: '', website: '', following: '30', followers: '7,769', isFollowing: true, showFollowBtn: true },
-        { id: 'c2', name: '用户B', handle: 'user_b', verified: false, avatarDataUrl: '', bannerDataUrl: '', bio: '', location: '', website: '', following: '12', followers: '520', isFollowing: true, showFollowBtn: true }
+        { id: 'c1', name: '用户A', handle: 'user_a', verified: false, isPrivate: false, avatarDataUrl: '', bannerDataUrl: '', bio: '', location: '', website: '', following: '30', followers: '7,769', isFollowing: true, showFollowBtn: true },
+        { id: 'c2', name: '用户B', handle: 'user_b', verified: false, isPrivate: false, avatarDataUrl: '', bannerDataUrl: '', bio: '', location: '', website: '', following: '12', followers: '520', isFollowing: true, showFollowBtn: true }
       ],
       tweets: [
         { id: 't1', isRootPost: true, charId: 'c1', replyToHandle: '', time: '10:25 AM · Nov 26, 2026', html: '', imageDataUrl: '', imageAspect: 'original', imageWidthPct: 100, imageZoom: 1, imagePanX: 0, imagePanY: 0, quote: null, replies: '', retweets: '', likes: '', bookmarks: '', views: '' }
@@ -930,7 +930,7 @@
         merged.characters = JSON.parse(JSON.stringify(DEFAULT_DATA.characters));
       } else {
         merged.characters = merged.characters.map(c => ({
-          verified: false, bannerDataUrl: '', bio: '', location: '', website: '', following: '30', followers: '7,769', isFollowing: true, showFollowBtn: true, ...c
+          verified: false, isPrivate: false, bannerDataUrl: '', bio: '', location: '', website: '', following: '30', followers: '7,769', isFollowing: true, showFollowBtn: true, ...c
         }));
       }
       if (Array.isArray(merged.tweets) && merged.tweets.length > 0) {
@@ -1803,6 +1803,9 @@
     function getVerifiedBadgeSVG(size = 18) {
       return `<svg viewBox="0 0 22 22" width="${size}" height="${size}" style="flex-shrink:0;"><path fill="#1d9bf0" d="M20.396 11c-.018-.646-.215-1.275-.57-1.816-.354-.54-.852-.972-1.438-1.246.223-.607.27-1.264.14-1.897-.131-.634-.437-1.218-.882-1.687-.47-.445-1.053-.75-1.687-.882-.633-.13-1.29-.083-1.897.14-.273-.587-.704-1.086-1.245-1.44S11.647 1.62 11 1.604c-.646.017-1.273.213-1.813.568s-.969.854-1.24 1.44c-.608-.223-1.267-.272-1.902-.14-.635.13-1.22.436-1.69.882-.445.47-.749 1.055-.878 1.688-.13.633-.08 1.29.144 1.896-.587.274-1.087.705-1.443 1.245-.356.54-.555 1.17-.574 1.817.02.647.218 1.276.574 1.817.356.54.856.972 1.443 1.245-.224.606-.274 1.263-.144 1.896.13.634.433 1.218.877 1.688.47.443 1.054.747 1.687.878.633.132 1.29.084 1.897-.136.274.586.705 1.084 1.246 1.439.54.354 1.17.551 1.816.569.647-.016 1.276-.213 1.817-.567s.972-.854 1.245-1.44c.604.239 1.266.296 1.903.164.636-.132 1.22-.447 1.68-.907.46-.46.776-1.044.908-1.681s.075-1.299-.165-1.903c.586-.274 1.084-.705 1.439-1.246.354-.54.551-1.17.569-1.816zM9.662 14.85l-3.429-3.428 1.293-1.302 2.072 2.072 4.4-4.794 1.347 1.246z"/></svg>`;
     }
+    function getPrivateLockSVG(size = 17) {
+      return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="currentColor" style="flex-shrink:0;margin-left:1px;"><path d="M17.5 7H17v-.25c0-2.76-2.24-5-5-5s-5 2.24-5 5V7h-.5C5.12 7 4 8.12 4 9.5v9C4 19.88 5.12 21 6.5 21h11c1.38 0 2.5-1.12 2.5-2.5v-9C20 8.12 18.88 7 17.5 7zM13 14.73V17h-2v-2.27c-.59-.34-1-.99-1-1.73 0-1.1.9-2 2-2s2 .9 2 2c0 .74-.41 1.39-1 1.73zM15 7H9v-.25c0-1.66 1.34-3 3-3s3 1.34 3 3V7z"/></svg>`;
+    }
 
     function openCharModal() { renderCharList(); document.getElementById('charModal').classList.add('open'); }
     function closeCharModal() { document.getElementById('charModal').classList.remove('open'); syncControls(); render(); }
@@ -1820,6 +1823,7 @@
             <input type="text" value="${escapeHtml(c.location || '')}" placeholder="位置（主页显示，留空不显示）" oninput="updateCharacter('${c.id}', 'location', this.value)" />
             <input type="text" value="${escapeHtml(c.website || '')}" placeholder="网址（主页显示，留空不显示）" oninput="updateCharacter('${c.id}', 'website', this.value)" />
             <label class="char-verified-label"><input type="checkbox" ${c.verified ? 'checked' : ''} onchange="updateCharacter('${c.id}', 'verified', this.checked)" /><span>显示蓝色认证标</span></label>
+            <label class="char-verified-label"><input type="checkbox" ${c.isPrivate ? 'checked' : ''} onchange="updateCharacter('${c.id}', 'isPrivate', this.checked)" /><span>显示私密账号锁 🔒</span></label>
           </div>
           <div class="char-row-btns">
             <button type="button" class="mini-btn" onclick="triggerCharAvatar('${c.id}')">换头像</button>
@@ -1838,7 +1842,7 @@
       const idx = state.characters.length;
       const letter = idx < 26 ? String.fromCharCode(65 + idx) : String(idx + 1);
       const lower = idx < 26 ? String.fromCharCode(97 + idx) : String(idx + 1);
-      const newChar = { id: 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5), name: '用户' + letter, handle: 'user_' + lower, verified: false, avatarDataUrl: '', bannerDataUrl: '', bio: '', location: '', website: '', following: '30', followers: '7,769', isFollowing: true, showFollowBtn: true };
+      const newChar = { id: 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5), name: '用户' + letter, handle: 'user_' + lower, verified: false, isPrivate: false, avatarDataUrl: '', bannerDataUrl: '', bio: '', location: '', website: '', following: '30', followers: '7,769', isFollowing: true, showFollowBtn: true };
       state.characters.push(newChar);
       state.defaultCharId = newChar.id;
       saveState(); renderCharList(); syncControls(); showToast('已新建角色：' + newChar.name);
@@ -2595,6 +2599,7 @@
       const displayName = liveChar ? liveChar.name : (q.name || '用户B');
       const displayHandle = liveChar ? liveChar.handle : (q.handle || 'user_b');
       const displayVerified = liveChar ? !!liveChar.verified : !!q.verified;
+      const displayPrivate = liveChar ? !!liveChar.isPrivate : !!q.isPrivate;
       const displayTime = liveSrc ? (liveSrc.time || '2小时') : (q.time || '2小时');
       const displayText = liveSrc ? htmlToPlainText(liveSrc.html) : (q.text || '');
       const avatarUrl = (liveChar && liveChar.avatarDataUrl) ? liveChar.avatarDataUrl : (q.avatarDataUrl || '');
@@ -2634,7 +2639,7 @@
           <div class="quote-card-top${hasMedia ? '' : ' no-media'}">
             <div class="quote-card-header">
               <span class="quote-card-avatar">${avatarUrl ? `<img src="${avatarUrl}" />` : getDefaultAvatarSVG(20)}</span>
-              <span class="quote-card-name">${escapeHtml(displayName)}${displayVerified ? getVerifiedBadgeSVG(15) : ''}</span>
+              <span class="quote-card-name">${escapeHtml(displayName)}${displayVerified ? getVerifiedBadgeSVG(15) : ''}${displayPrivate ? getPrivateLockSVG(14) : ''}</span>
               <span class="quote-card-meta">@${escapeHtml(displayHandle.replace(/^@/, ''))} · ${escapeHtml(displayTime)}</span>
             </div>
             <div class="quote-card-body" data-idx="${idx}">${escapeHtml(displayText)}</div>
@@ -2845,7 +2850,7 @@ document.addEventListener('click', (e) => {
                   ${char.avatarDataUrl ? `<img src="${char.avatarDataUrl}" />` : getDefaultAvatarSVG(avSize)}
                 </div>
                 <div class="focal-names" style="font-size:${uSize}px;">
-                  <span class="display-name">${escapeHtml(char.name)}${char.verified ? getVerifiedBadgeSVG(18) : ''}</span>
+                  <span class="display-name">${escapeHtml(char.name)}${char.verified ? getVerifiedBadgeSVG(18) : ''}${char.isPrivate ? getPrivateLockSVG(17) : ''}</span>
                   <span class="handle-sub" style="font-size:${Math.max(13, uSize - 1)}px;">@${escapeHtml(char.handle)}</span>
                 </div>
               </div>
@@ -2879,7 +2884,7 @@ document.addEventListener('click', (e) => {
           <div class="content-col">
             <div class="tweet-header">
               <div class="user-meta" style="font-size:${uSize}px;">
-                <span class="display-name">${escapeHtml(char.name)}${char.verified ? getVerifiedBadgeSVG(18) : ''}</span>
+                <span class="display-name">${escapeHtml(char.name)}${char.verified ? getVerifiedBadgeSVG(18) : ''}${char.isPrivate ? getPrivateLockSVG(17) : ''}</span>
                 <span class="handle-time" style="font-size:${uSize}px;">@${escapeHtml(char.handle)} · <span class="editable-inline tweet-time-text" contenteditable="true" oninput="updateTweetTimeInline(${idx}, this.innerText)">${escapeHtml(t.time)}</span></span>
               </div>
               ${moreIconSVG}
@@ -2997,7 +3002,7 @@ document.addEventListener('click', (e) => {
             </div>
             <div class="profile-name-row" style="font-size:${uSize + 5}px;">
               <span class="editable-inline" contenteditable="true" oninput="updateCharacter('${char.id}','name',this.innerText)">${escapeHtml(char.name)}</span>
-              ${char.verified ? getVerifiedBadgeSVG(20) : ''}
+              ${char.verified ? getVerifiedBadgeSVG(20) : ''}${char.isPrivate ? getPrivateLockSVG(19) : ''}
             </div>
             <div class="profile-handle" style="font-size:${uSize - 1}px;">@<span class="editable-inline" contenteditable="true" oninput="updateCharacter('${char.id}','handle',this.innerText)">${escapeHtml(char.handle)}</span></div>
             <div class="profile-bio" contenteditable="true" style="font-size:${bSize}px;" oninput="updateCharacter('${char.id}','bio',this.innerText)">${escapeHtml(char.bio || '')}</div>
