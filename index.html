@@ -185,7 +185,7 @@
     .banner-hint { position: absolute; right: 12px; bottom: 10px; background: rgba(15,20,25,0.62); color: #fff; font-size: 11.5px; padding: 4px 10px; border-radius: 999px; pointer-events: none; opacity: 0; transition: opacity 0.15s; }
     .profile-banner:hover .banner-hint { opacity: 1; }
 
-    .profile-body { padding: 0 18px 18px 18px; position: relative; z-index: 3; }
+    .profile-body { padding: 0 18px 18px 18px; position: relative; z-index: 5; }
     .profile-avatar-row { display: flex; justify-content: space-between; align-items: flex-end; margin-top: -42px; margin-bottom: 10px; }
     .profile-avatar-wrap { width: 84px; height: 84px; border-radius: 50%; border: 4px solid #ffffff; background: #cfd9de; overflow: hidden; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
     .profile-card.dark .profile-avatar-wrap { border-color: #000000; }
@@ -389,7 +389,7 @@
     .tweet-card.dark .tweet-actions { color: #71767b; }
     .action-item { display: inline-flex; align-items: center; gap: 4px; }
     .action-group-right { display: inline-flex; align-items: center; gap: 12px; }
-    .watermark-layer { position: absolute; inset: -40%; pointer-events: none; z-index: 1; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 48px 64px; transform: rotate(-22deg); user-select: none; }
+    .watermark-layer { position: absolute; inset: -60%; pointer-events: none; z-index: 4; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 38px 52px; transform: rotate(-22deg); user-select: none; }
     .watermark-item { font-size: 18px; font-weight: 600; letter-spacing: 1px; white-space: nowrap; }
     .bottom-add-bar { margin-top: 18px; display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
     .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #0f1419; color: #fff; padding: 10px 18px; border-radius: 999px; font-size: 13px; z-index: 999; opacity: 0; pointer-events: none; transition: opacity 0.2s; white-space: nowrap; }
@@ -610,7 +610,7 @@
         <div class="modal-field"><label>引用时间</label><input type="text" id="qTime" placeholder="如 2小时" /></div>
         <div class="modal-field" style="justify-content:flex-end;">
           <label style="flex-direction:row;align-items:center;gap:5px;cursor:pointer;padding-top:6px;">
-            <input type="checkbox" id="qVerified" /> 显示蓝色认证标
+            <input type="checkbox" id="qVerified" /> 蓝色认证标
           </label>
         </div>
         <div class="modal-field" style="grid-column: span 2;">
@@ -1822,8 +1822,8 @@
             <input type="text" value="${escapeHtml(c.handle)}" placeholder="账号 ID（不含@）" oninput="updateCharacter('${c.id}', 'handle', this.value)" />
             <input type="text" value="${escapeHtml(c.location || '')}" placeholder="位置（主页显示，留空不显示）" oninput="updateCharacter('${c.id}', 'location', this.value)" />
             <input type="text" value="${escapeHtml(c.website || '')}" placeholder="网址（主页显示，留空不显示）" oninput="updateCharacter('${c.id}', 'website', this.value)" />
-            <label class="char-verified-label"><input type="checkbox" ${c.verified ? 'checked' : ''} onchange="updateCharacter('${c.id}', 'verified', this.checked)" /><span>显示蓝色认证标</span></label>
-            <label class="char-verified-label"><input type="checkbox" ${c.isPrivate ? 'checked' : ''} onchange="updateCharacter('${c.id}', 'isPrivate', this.checked)" /><span>显示私密账号锁 🔒</span></label>
+            <label class="char-verified-label"><input type="checkbox" ${c.verified ? 'checked' : ''} onchange="updateCharacter('${c.id}', 'verified', this.checked)" /><span>蓝色认证标</span></label>
+            <label class="char-verified-label"><input type="checkbox" ${c.isPrivate ? 'checked' : ''} onchange="updateCharacter('${c.id}', 'isPrivate', this.checked)" /><span>私密账号</span></label>
           </div>
           <div class="char-row-btns">
             <button type="button" class="mini-btn" onclick="triggerCharAvatar('${c.id}')">换头像</button>
@@ -2586,7 +2586,7 @@
       if (!txt) return '';
       const color = state.darkMode ? `rgba(255,255,255,${state.watermarkOpacity})` : `rgba(15,20,25,${state.watermarkOpacity})`;
       let items = '';
-      for (let i = 0; i < 24; i++) items += `<span class="watermark-item" style="color:${color};">${escapeHtml(txt)}</span>`;
+      for (let i = 0; i < 80; i++) items += `<span class="watermark-item" style="color:${color};">${escapeHtml(txt)}</span>`;
       return `<div class="watermark-layer">${items}</div>`;
     }
 
@@ -2976,7 +2976,7 @@ document.addEventListener('click', (e) => {
             <button type="button" class="mini-btn" onclick="triggerCharBanner('${char.id}')">🖼 换横幅</button>
             ${char.bannerDataUrl ? `<button type="button" class="mini-btn" onclick="clearCharBanner('${char.id}')">清空横幅</button>` : ''}
             <button type="button" class="mini-btn" onclick="triggerCharAvatar('${char.id}')">👤 换头像</button>
-            <button type="button" class="mini-btn blue" onclick="openProfileMetaModal()">📍 位置 / 网址</button>
+            <button type="button" class="mini-btn" onclick="openProfileMetaModal()">📍 位置 / 网址</button>
           </div>
           <div class="card-controls-right">
             <button type="button" class="mini-btn" onclick="toggleCharFollowBtnVisibility('${char.id}')">${char.showFollowBtn === false ? '显示关注钮' : '隐藏关注钮'}</button>
