@@ -780,7 +780,7 @@
       </div>
       <button type="button" class="btn btn-outline" id="boldBtn" onmousedown="event.preventDefault(); toggleBoldSelection();" ontouchstart="event.preventDefault(); toggleBoldSelection();"><b>B</b> 加粗</button>
       <button type="button" class="btn btn-green" id="addRootBtn" onclick="addPost(true)">+ 新主帖</button>
-      <button type="button" class="btn btn-blue" id="addReplyBtn" onclick="addPost(false)">+ 新回复</button>
+      <button type="button" class="btn btn-blue" id="addReplyBtn" onclick="addPost(false, state.tweets.length, true)">+ 新评论</button>
       <button type="button" class="btn btn-purple" onclick="toggleScreenshotMode()">截屏模式</button>
       <button type="button" class="btn btn-primary" id="mainExportBtn" onclick="handleMainExport()">保存长图 PNG</button>
       <input type="file" id="jsonInput" accept=".json" style="display:none" onchange="importJSON(event)" />
@@ -1795,10 +1795,29 @@
 
     function getCharById(charId) { return state.characters.find(c => c.id === charId) || state.characters[0]; }
     function isPostRoot(idx) { return idx <= 0 ? true : !!state.tweets[idx].isRootPost; }
+    function getRootIdxFor(idx) {
+      let r = idx;
+      while (r > 0 && !isPostRoot(r)) r--;
+      return r;
+    }
+
+    function isNewCommentBranch(idx) {
+      if (isPostRoot(idx)) return false;
+      const t = state.tweets[idx];
+      // 若上一条是主帖，它自然是第一条评论；否则看是否标记了新评论分支
+      if (idx > 0 && isPostRoot(idx - 1)) return true;
+      return !!(t && t.newThreadBranch);
+    }
+
     function getReplyTargetHandle(idx) {
       if (isPostRoot(idx)) return '';
       const t = state.tweets[idx];
       if (t.replyToHandle && t.replyToHandle.trim()) return t.replyToHandle.trim().replace(/^@/, '');
+      // 如果是主帖下的独立新评论分支，默认 @主帖作者；如果是楼中楼接龙，默认 @上一楼作者
+      if (isNewCommentBranch(idx)) {
+        const rootChar = getCharById(state.tweets[getRootIdxFor(idx)].charId);
+        return rootChar ? rootChar.handle : 'user_a';
+      }
       const prevChar = getCharById(state.tweets[idx - 1].charId);
       return prevChar ? prevChar.handle : 'user_a';
     }
@@ -2488,15 +2507,53 @@
       showToast('已清空配图');
     }
 
-    function addPost(asRoot = false, index = state.tweets.length) {
+    function addPost(asRoot = false, index = state.tweets.length, asNewBranch = false) {
       unlockedMediaTarget = null;
       if (state.focalIndex >= index) state.focalIndex += 1;
-      state.tweets.splice(index, 0, { id: 't_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), isRootPost: !!asRoot, charId: state.defaultCharId || state.characters[0].id, replyToHandle: '', createdAt: Date.now(), time: 'now', html: '', images: [], imageDataUrl: '', imageAspect: 'original', imageWidthPct: 100, imageZoom: 1, imagePanX: 0, imagePanY: 0, quote: null, replies: '', retweets: '', likes: '', bookmarks: '', views: '' });
+      state.tweets.splice(index, 0, {
+        id: 't_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        isRootPost: !!asRoot,
+        newThreadBranch: !asRoot && !!asNewBranch,
+        charId: state.defaultCharId || state.characters[0].id,
+        replyToHandle: '',
+        createdAt: Date.now(),
+        time: 'now',
+        html: '',
+        images: [],
+        imageDataUrl: '',
+        imageAspect: 'original',
+        imageWidthPct: 100,
+        imageZoom: 1,
+        imagePanX: 0,
+        imagePanY: 0,
+        quote: null,
+        replies: '', retweets: '', likes: '', bookmarks: '', views: ''
+      });
       saveState();
       syncRealTimeNow(true, false);
       syncControls();
       render();
-      showToast(asRoot ? '已添加一条新主帖' : '已添加一条新回复');
+      showToast(asRoot ? '已添加一条新主帖' : (asNewBranch ? '已添加一条新独立评论' : '已添加一条楼中楼回复'));
+    }
+
+    function addNewCommentBranchFor(idx) {
+      const rootIdx = getRootIdxFor(idx);
+      let insertIdx = rootIdx + 1;
+      while (insertIdx < state.tweets.length && !isPostRoot(insertIdx)) {
+        insertIdx++;
+      }
+      addPost(false, insertIdx, true);
+    }
+
+    function toggleBranchType(idx) {
+      if (idx <= 0 || isPostRoot(idx) || isPostRoot(idx - 1)) {
+        showToast('紧跟主帖的第一条评论已是独立评论');
+        return;
+      }
+      state.tweets[idx].newThreadBranch = !state.tweets[idx].newThreadBranch;
+      saveState();
+      render();
+      showToast(state.tweets[idx].newThreadBranch ? '已断开竖线，独立为新一条评论' : '已连入上一条评论的对话线程');
     }
 
     function moveTweet(index, delta) {
@@ -2719,8 +2776,15 @@
       `;
     }
     function getAutoReplyCount(idx) {
+      if (isPostRoot(idx)) {
+        let count = 0;
+        for (let i = idx + 1; i < state.tweets.length && !isPostRoot(i); i++) {
+          if (isNewCommentBranch(i)) count++;
+        }
+        return count;
+      }
       const nextIdx = idx + 1;
-      if (nextIdx < state.tweets.length && !isPostRoot(nextIdx)) {
+      if (nextIdx < state.tweets.length && !isPostRoot(nextIdx) && !isNewCommentBranch(nextIdx)) {
         return 1;
       }
       return 0;
@@ -2816,7 +2880,8 @@ document.addEventListener('click', (e) => {
       const uSize = Number(state.userFontSize) || 16.5;
       const bSize = Number(state.fontSize) || 15.5;
       const darkCls = state.darkMode ? ' dark' : '';
-      const dividerCls = (state.layoutMode === 'merge' && idx > 0 && isRoot && !hasPrevConnected) ? ' new-root-divider' : '';
+      const isBranchStart = isNewCommentBranch(idx);
+const dividerCls = (state.layoutMode === 'merge' && idx > 0 && (isRoot || isBranchStart) && !hasPrevConnected) ? ' new-root-divider' : '';
 
       const charOptions = state.characters.map(c =>
         `<option value="${c.id}" ${c.id === char.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`
@@ -2833,7 +2898,9 @@ document.addEventListener('click', (e) => {
           <button type="button" class="mini-btn" onclick="openStatsModal(${idx})">📊 数据</button>
           <button type="button" class="mini-btn" onclick="openTimePickerModal(${idx})">📅 改时间</button>
           <button type="button" class="mini-btn" onclick="refreshSingleTweetTime(${idx})">⏱ 刷新此刻</button>
-          <button type="button" class="mini-btn" onclick="addPost(false, ${idx + 1})">+回复</button>
+          ${!isRoot && idx > 0 && !isPostRoot(idx - 1) ? `<button type="button" class="mini-btn" onclick="toggleBranchType(${idx})">${isBranchStart ? '连入上楼' : '断开成新评'}</button>` : ''}
+          <button type="button" class="mini-btn" onclick="addPost(false, ${idx + 1}, false)">+回复</button>
+          <button type="button" class="mini-btn" onclick="addNewCommentBranchFor(${idx})">+新评论</button>
           <button type="button" class="mini-btn" onclick="moveTweet(${idx}, -1)">↑</button>
           <button type="button" class="mini-btn" onclick="moveTweet(${idx}, 1)">↓</button>
           <button type="button" class="mini-btn" style="color:#f4212e;" onclick="deleteTweet(${idx})">删</button>
@@ -3055,11 +3122,12 @@ document.addEventListener('click', (e) => {
         let cardsHtml = '';
         state.tweets.forEach((t, idx) => {
           const isRoot = isPostRoot(idx);
+          const isBranchStart = isNewCommentBranch(idx);
           const isFocal = state.focalIndex === idx;
           const prevIsFocal = idx > 0 && state.focalIndex === idx - 1;
-          const hasPrevConnected = idx > 0 && !isRoot && !prevIsFocal;
-          const nextIsReply = idx < state.tweets.length - 1 && !isPostRoot(idx + 1);
-          const hasNextConnected = !isFocal && nextIsReply;
+          const hasPrevConnected = idx > 0 && !isRoot && !isBranchStart && !prevIsFocal;
+          const nextIsSameThread = idx < state.tweets.length - 1 && !isPostRoot(idx + 1) && !isNewCommentBranch(idx + 1);
+          const hasNextConnected = !isFocal && nextIsSameThread;
           cardsHtml += buildSingleTweetCard(t, idx, hasPrevConnected, hasNextConnected);
         });
 
@@ -3071,11 +3139,12 @@ document.addEventListener('click', (e) => {
       } else {
         state.tweets.forEach((t, idx) => {
           const isRoot = isPostRoot(idx);
+          const isBranchStart = isNewCommentBranch(idx);
           const isFocal = state.focalIndex === idx;
           const prevIsFocal = idx > 0 && state.focalIndex === idx - 1;
-          const hasPrevConnected = idx > 0 && !isRoot && !prevIsFocal;
-          const nextIsReply = idx < state.tweets.length - 1 && !isPostRoot(idx + 1);
-          const hasNextConnected = !isFocal && nextIsReply;
+          const hasPrevConnected = idx > 0 && !isRoot && !isBranchStart && !prevIsFocal;
+          const nextIsSameThread = idx < state.tweets.length - 1 && !isPostRoot(idx + 1) && !isNewCommentBranch(idx + 1);
+          const hasNextConnected = !isFocal && nextIsSameThread;
           const wrap = document.createElement('div');
           wrap.className = 'card-wrapper';
           wrap.innerHTML = `
@@ -3105,7 +3174,8 @@ document.addEventListener('click', (e) => {
       addBar.className = 'bottom-add-bar';
       addBar.innerHTML = `
         <button type="button" class="btn btn-green" onclick="addPost(true)">+ 添加一条新主帖</button>
-        <button type="button" class="btn btn-blue" onclick="addPost(false)">+ 添加一条新回复</button>
+        <button type="button" class="btn btn-blue" onclick="addPost(false, state.tweets.length, true)">+ 添加一条新评论</button>
+        <button type="button" class="btn btn-outline" onclick="addPost(false, state.tweets.length, false)">+ 添加一条新回复</button>
       `;
       workspace.appendChild(addBar);
       requestAnimationFrame(syncZoomAfterRender);
