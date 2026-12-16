@@ -1711,7 +1711,19 @@
    const found = shelf.find(item => item.id === storyId);
    if (!found || !found.data) return;
    unlockedMediaTarget = null;
+   const currentChars = JSON.parse(JSON.stringify(state.characters || DEFAULT_DATA.characters));
    const loaded = { ...DEFAULT_DATA, ...JSON.parse(JSON.stringify(found.data)) };
+
+   // 合并角色库：以当前全局角色库为主，若旧故事里有额外专属角色则自动补回，防止显示成默认用户A
+   const mergedChars = [...currentChars];
+   if (Array.isArray(found.data.characters)) {
+     found.data.characters.forEach(oldC => {
+       if (oldC && oldC.id && !mergedChars.some(curC => curC.id === oldC.id)) {
+         mergedChars.push({ verified: false, isPrivate: false, bannerDataUrl: '', bio: '', location: '', website: '', following: '30', followers: '7,769', isFollowing: true, showFollowBtn: true, ...oldC });
+       }
+     });
+   }
+   loaded.characters = mergedChars;
 
    // 升级旧版默认尺寸（640宽 / 44头像 / 16&17.5字号）到新版比例；手动改过的特殊尺寸保持不变
   if ((loaded.width === 640 || loaded.width === 430) && (loaded.avatarSize === 44 || loaded.avatarSize === 42)) {
