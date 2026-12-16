@@ -880,11 +880,47 @@
       })).catch(() => false);
     }
 
+    let isShelfHydrated = false;
+
+    function compressImageDataUrl(dataUrl, maxSide = 1400, quality = 0.85) {
+      return new Promise((resolve) => {
+        if (!dataUrl || !dataUrl.startsWith('data:image/')) return resolve(dataUrl);
+        const img = new Image();
+        img.onload = () => {
+          const w = img.naturalWidth || img.width;
+          const h = img.naturalHeight || img.height;
+          if (!w || !h) return resolve(dataUrl);
+          const scale = Math.min(1, maxSide / Math.max(w, h));
+          const targetW = Math.round(w * scale);
+          const targetH = Math.round(h * scale);
+          const canvas = document.createElement('canvas');
+          canvas.width = targetW;
+          canvas.height = targetH;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, targetW, targetH);
+          ctx.drawImage(img, 0, 0, targetW, targetH);
+          try {
+            const compressed = canvas.toDataURL('image/jpeg', quality);
+            resolve(compressed.length < dataUrl.length ? compressed : dataUrl);
+          } catch (e) {
+            resolve(dataUrl);
+          }
+        };
+        img.onerror = () => resolve(dataUrl);
+        img.src = dataUrl;
+      });
+    }
+
     function loadShelf() {
+      if (isShelfHydrated || memoryShelf.length > 0) return memoryShelf;
       try {
         if (window.localStorage) {
           const raw = window.localStorage.getItem(SHELF_KEY);
-          if (raw) { const arr = JSON.parse(raw); if (Array.isArray(arr)) { memoryShelf = arr; return arr; } }
+          if (raw) {
+            const arr = JSON.parse(raw);
+            if (Array.isArray(arr)) { memoryShelf = arr; return arr; }
+          }
         }
       } catch (e) {}
       return memoryShelf;
@@ -892,10 +928,14 @@
 
     function saveShelf(shelfArr) {
       memoryShelf = shelfArr;
+      isShelfHydrated = true;
       const cloned = JSON.parse(JSON.stringify(shelfArr));
       idbSet(SHELF_KEY, cloned);
-      try { if (window.localStorage) window.localStorage.setItem(SHELF_KEY, JSON.stringify(cloned)); }
-      catch (e) { /* localStorage 5MB 满时已由 IndexedDB 完整保存 */ }
+      try {
+        if (window.localStorage) window.localStorage.setItem(SHELF_KEY, JSON.stringify(cloned));
+      } catch (e) {
+        try { window.localStorage.removeItem(SHELF_KEY); } catch (e2) {}
+      }
     }
 
     function normalizeTweetMedia(t) {
@@ -956,7 +996,7 @@
       return JSON.parse(JSON.stringify(DEFAULT_DATA));
     }
 
-    function saveState() {
+   function saveState() {
       memoryBackup = state;
       const snapshot = JSON.parse(JSON.stringify(state));
       snapshot._savedAt = Date.now();
@@ -966,12 +1006,50 @@
           window.localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
         }
       } catch (e) {
-        // 如果 localStorage 5MB 已满，清理旧书架占用以便当前编辑状态也能双写，数据已安全存入 IndexedDB
         try {
           window.localStorage.removeItem(SHELF_KEY);
           window.localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
         } catch (e2) {}
       }
+
+      // 实时静默自动同步到故事书架（防抖 400ms，打字不卡顿）
+      clearTimeout(window._autoShelfTimer);
+      window._autoShelfTimer = setTimeout(() => {
+        if (!isShelfHydrated && memoryShelf.length === 0) return;
+        const hasAnyContent = state.tweets.some(t =>
+          (t.html && t.html.replace(/<br>/g, '').trim() !== '') ||
+          (t.images && t.images.length > 0) ||
+          t.quote
+        );
+        // 只有已经建过档，或者新故事开始写内容了，才自动入库
+        if (!state.currentStoryId && !hasAnyContent) return;
+
+        const shelf = loadShelf();
+        const title = state.currentStoryTitle || '未命名故事';
+        if (!state.currentStoryId) {
+          state.currentStoryId = 'story_' + Date.now();
+        }
+        const shelfSnap = JSON.parse(JSON.stringify(state));
+        delete shelfSnap.characters;
+        shelfSnap.currentStoryTitle = title;
+
+        const record = {
+          id: state.currentStoryId,
+          title,
+          updatedAt: formatTimeNow(),
+          count: state.tweets.length,
+          preview: getPlainTextPreview(state.tweets),
+          data: shelfSnap
+        };
+
+        const idx = shelf.findIndex(item => item.id === state.currentStoryId);
+        if (idx >= 0) shelf[idx] = record;
+        else shelf.unshift(record);
+
+        saveShelf(shelf);
+        const badge = document.getElementById('storyCountBadge');
+        if (badge) badge.textContent = shelf.length;
+      }, 400);
     }
 
     // 手机中文输入法选词上屏 / 失焦 / 下拉刷新 / 切后台瞬间强制同步保存
@@ -1006,8 +1084,9 @@
     // 启动时从大容量 IndexedDB 恢复最新草稿与书架（自动突破手机 Safari 5MB 限制）
     (async function hydrateFromIndexedDB() {
       const [idbShelf, idbState] = await Promise.all([idbGet(SHELF_KEY), idbGet(STORAGE_KEY)]);
-      if (Array.isArray(idbShelf) && idbShelf.length > 0) {
+      if (Array.isArray(idbShelf)) {
         memoryShelf = idbShelf;
+        isShelfHydrated = true;
         syncControls();
       }
       if (idbState && typeof idbState === 'object') {
@@ -1580,10 +1659,15 @@
 
     function saveCurrentStoryToShelf(saveAsCopy = false) {
       const shelf = loadShelf();
+      const modalEl = document.getElementById('storyModal');
+      const isModalOpen = modalEl && modalEl.classList.contains('open');
       const inputEl = document.getElementById('storyTitleInput');
-      let title = (inputEl ? inputEl.value.trim() : '') || state.currentStoryTitle || '未命名故事';
+      let title = (isModalOpen && inputEl && inputEl.value.trim())
+        ? inputEl.value.trim()
+        : (state.currentStoryTitle || '未命名故事');
       if (saveAsCopy && title === state.currentStoryTitle) title = title + ' (副本)';
       const snapshot = JSON.parse(JSON.stringify(state));
+      delete snapshot.characters; // 避免每个故事重复存储全套角色高清头像与横幅，大幅节省空间
       snapshot.currentStoryTitle = title;
       let storyId = (!saveAsCopy && state.currentStoryId) ? state.currentStoryId : ('story_' + Date.now());
       snapshot.currentStoryId = storyId;
@@ -1670,12 +1754,18 @@
           if (!state.currentStoryId && state.currentStoryTitle === '未命名故事') state.currentStoryTitle = '故事 ' + (loadShelf().length + 1);
           saveCurrentStoryToShelf(false);
         }
-      }
+}
       unlockedMediaTarget = null;
       const c1 = state.defaultCharId || state.characters[0].id;
+      const shelf = loadShelf();
+      let nextNum = shelf.length + 1;
+      while (shelf.some(item => item.title === `新故事 ${nextNum}`)) nextNum++;
+
       state.currentStoryId = '';
-      state.currentStoryTitle = `新故事 ${loadShelf().length + 1}`;
+      state.currentStoryTitle = `新故事 ${nextNum}`;
       state.focalIndex = 0;
+      const titleInputEl = document.getElementById('storyTitleInput');
+      if (titleInputEl) titleInputEl.value = state.currentStoryTitle;
       state.tweets = [
         { id: 't_' + Date.now(), isRootPost: true, charId: c1, replyToHandle: '', createdAt: Date.now(), time: 'now', html: '', images: [], imageDataUrl: '', imageAspect: 'original', imageWidthPct: 100, imageZoom: 1, imagePanX: 0, imagePanY: 0, quote: null, replies: '', retweets: '', likes: '', bookmarks: '', views: '' }
       ];
@@ -2470,7 +2560,10 @@
 
       Promise.all(selected.map(file => new Promise(resolve => {
         const reader = new FileReader();
-        reader.onload = () => resolve({ url: reader.result, zoom: 1, panX: 0, panY: 0 });
+        reader.onload = async () => {
+          const optimizedUrl = await compressImageDataUrl(reader.result, 1400, 0.85);
+          resolve({ url: optimizedUrl, zoom: 1, panX: 0, panY: 0 });
+        };
         reader.readAsDataURL(file);
       }))).then(newItems => {
         const hadNone = existing.length === 0;
